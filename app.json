@@ -1,0 +1,55 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 20001,
+    "appName": "EasyMonster",
+    "appType": "app",
+    "version": {
+      "code": 1,
+      "name": "1.0.0"
+    },
+    "icon": "icon.png",
+    "vender": "Luan Mateus Cenci Alchieri",
+    "description": "Recomendacao adaptativa de intervalo de descanso no treinamento resistido com base em frequencia cardiaca."
+  },
+  "permissions": [
+    "data:os.device.info",
+    "data:user.hd.heart_rate",
+    "data:user.info",
+    "device:os.bg_service",
+    "device:os.notification"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "4.0",
+      "target": "4.0",
+      "minVersion": "4.0"
+    }
+  },
+  "targets": {
+    "default": {
+      "module": {
+        "page": {
+          "pages": ["page/index"]
+        },
+        "app-service": {
+          "services": ["app-service/rest-service"]
+        }
+      },
+      "platforms": [
+        { "st": "r", "dw": 480 },
+        { "st": "s", "dw": 390 }
+      ],
+      "designWidth": 480
+    }
+  },
+  "i18n": {
+    "pt-BR": {
+      "appName": "EasyMonster"
+    },
+    "en-US": {
+      "appName": "EasyMonster"
+    }
+  },
+  "defaultLanguage": "pt-BR"
+}

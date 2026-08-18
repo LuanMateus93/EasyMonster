@@ -1,0 +1,9 @@
+{
+  "name": "easymonster",
+  "version": "1.0.0",
+  "description": "Recomendacao adaptativa de intervalo de descanso no treinamento resistido com base em frequencia cardiaca (Zepp OS Mini Program).",
+  "private": true,
+  "devDependencies": {
+    "@zeppos/zeus-cli": "^1.9.2"
+  }
+}
