@@ -9,7 +9,7 @@
 import { createWidget, deleteWidget, widget, align, text_style, prop } from '@zos/ui'
 import { HeartRate } from '@zos/sensor'
 import { getProfile } from '@zos/user'
-import { getDeviceInfo } from '@zos/device'
+import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
 import { start as startService, stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
 
@@ -50,15 +50,18 @@ Page({
     // chamada falhe de novo por outro motivo, o app continua desenhando.
     let width = 480
     let height = 480
+    let isRound = true
     try {
       const info = getDeviceInfo()
       width = info.width
       height = info.height
+      isRound = info.screenShape === SCREEN_SHAPE_ROUND
     } catch (e) {
-      console.log('getDeviceInfo falhou, usando fallback 480x480', e)
+      console.log('getDeviceInfo falhou, usando fallback 480x480 redondo', e)
     }
     this.w = width
     this.h = height
+    this.isRound = isRound
     this.widgets = []
     this.hrSensor = null
     this.hrHandler = null
@@ -184,14 +187,52 @@ Page({
     return Math.round((this.w - width) / 2)
   },
 
+  // Distribui uma coluna de itens verticalmente centralizada em this.h, em
+  // vez de posicoes fixas assumindo sempre 480px. Cada item define sua
+  // altura (h) e o espaco livre ate o proximo (gap, ignorado no ultimo).
+  // Resolve o layout "estranho" anterior: blocos colados numa tela e um
+  // vazio enorme sobrando em outra, dependendo do tamanho real do relogio.
+  layoutStack(items) {
+    let totalH = 0
+    items.forEach((it, i) => {
+      totalH += it.h
+      if (i < items.length - 1) totalH += it.gap != null ? it.gap : 24
+    })
+    let y = Math.round((this.h - totalH) / 2)
+    if (y < 16) y = 16
+    const ys = []
+    items.forEach((it, i) => {
+      ys.push(y)
+      y += it.h + (i < items.length - 1 ? (it.gap != null ? it.gap : 24) : 0)
+    })
+    return ys
+  },
+
+  // Numa tela redonda, um retangulo largo perto do topo/base fica com as
+  // pontas cortadas pelo proprio vidro circular do relogio (a largura
+  // visivel encolhe conforme se afasta do centro vertical). Isso e o que
+  // deixava o botao "desajustado" nas fotos do usuario: o botao usava
+  // this.w - 60 (quase o diametro inteiro) numa posicao ja distante do
+  // centro. Aqui calculamos a largura maxima que cabe sem cortar, dada a
+  // faixa vertical [y, y+h] que o widget ocupa.
+  safeRowWidth(y, h, maxWidth) {
+    if (!this.isRound) return maxWidth
+    const r = this.w / 2
+    const cy = this.h / 2
+    const dy = Math.max(Math.abs(y - cy), Math.abs(y + h - cy))
+    if (dy >= r) return 80
+    const chord = 2 * Math.sqrt(r * r - dy * dy)
+    return Math.max(80, Math.min(maxWidth, Math.floor(chord) - 28))
+  },
+
   addTitle(text, y) {
     return this.addWidget(widget.TEXT, {
       x: 0,
       y,
       w: this.w,
-      h: 50,
+      h: 56,
       color: COLOR.text,
-      text_size: 32,
+      text_size: 36,
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
@@ -199,12 +240,12 @@ Page({
     })
   },
 
-  addLabel(text, y, { color = COLOR.dim, size = 22 } = {}) {
+  addLabel(text, y, { color = COLOR.dim, size = 24, height = 38 } = {}) {
     return this.addWidget(widget.TEXT, {
       x: 0,
       y,
       w: this.w,
-      h: 34,
+      h: height,
       color,
       text_size: size,
       align_h: align.CENTER_H,
@@ -214,32 +255,34 @@ Page({
     })
   },
 
-  addButton(text, y, onClick, { danger = false, height = 64, width } = {}) {
-    const w = width || this.w - 60
+  addButton(text, y, onClick, { danger = false, height = 72, width } = {}) {
+    const w = this.safeRowWidth(y, height, width || this.w - 60)
     return this.addWidget(widget.BUTTON, {
       x: this.centerX(w),
       y,
       w,
       h: height,
-      radius: 16,
+      radius: 20,
       normal_color: danger ? COLOR.danger : COLOR.primary,
       press_color: danger ? COLOR.dangerPress : COLOR.primaryPress,
-      text_size: 26,
+      text_size: 30,
       text,
       click_func: onClick
     })
   },
 
   addStepperRow(label, value, y, onDecrement, onIncrement) {
-    const rowW = this.w - 40
+    const rowH = 76
+    const rowW = this.safeRowWidth(y, rowH, this.w - 40)
     const startX = this.centerX(rowW)
     const btnW = 56
+    const valueY = y + 26
 
     this.addWidget(widget.TEXT, {
       x: startX,
       y,
       w: rowW,
-      h: 28,
+      h: 24,
       color: COLOR.dim,
       text_size: 18,
       align_h: align.CENTER_H,
@@ -250,10 +293,10 @@ Page({
 
     this.addWidget(widget.BUTTON, {
       x: startX,
-      y: y + 28,
+      y: valueY,
       w: btnW,
-      h: 48,
-      radius: 12,
+      h: 46,
+      radius: 14,
       normal_color: COLOR.neutral,
       press_color: COLOR.neutralPress,
       text: '-',
@@ -263,9 +306,9 @@ Page({
 
     this.valueWidget = this.addWidget(widget.TEXT, {
       x: startX + btnW,
-      y: y + 28,
+      y: valueY,
       w: rowW - btnW * 2,
-      h: 48,
+      h: 46,
       color: COLOR.text,
       text_size: 24,
       align_h: align.CENTER_H,
@@ -276,10 +319,10 @@ Page({
 
     this.addWidget(widget.BUTTON, {
       x: startX + rowW - btnW,
-      y: y + 28,
+      y: valueY,
       w: btnW,
-      h: 48,
-      radius: 12,
+      h: 46,
+      radius: 14,
       normal_color: COLOR.neutral,
       press_color: COLOR.neutralPress,
       text: '+',
@@ -318,9 +361,30 @@ Page({
   // ---------- fase: home ----------
 
   renderHome() {
-    this.addTitle('EasyMonster', 60)
-    this.addLabel('Descanso adaptativo no treino', 110)
-    this.addButton('Iniciar Treino', 220, () => this.startWorkout())
+    // Precisa bater com o tamanho real do PNG (assets/default.*/EasyMonsterLogo.png,
+    // ja redimensionado para 113x130). O widget.IMG do Zepp OS nao redimensiona
+    // pelo w/h informado aqui - ele so posiciona a imagem no tamanho nativo do
+    // arquivo. Passar um w/h diferente do arquivo real cortava a logo (o que
+    // apareceu nas fotos): o proximo widget era desenhado por cima da parte
+    // da imagem que "sobrava" fora da altura assumida.
+    const logoW = 113
+    const logoH = 130
+    const [logoY, titleY, labelY, buttonY] = this.layoutStack([
+      { h: logoH, gap: 16 },
+      { h: 56, gap: 20 },
+      { h: 38, gap: 48 },
+      { h: 72 }
+    ])
+    this.addWidget(widget.IMG, {
+      x: this.centerX(logoW),
+      y: logoY,
+      w: logoW,
+      h: logoH,
+      src: 'EasyMonsterLogo.png'
+    })
+    this.addTitle('EasyMonster', titleY)
+    this.addLabel('Descanso adaptativo no treino', labelY)
+    this.addButton('Iniciar Treino', buttonY, () => this.startWorkout())
   },
 
   startWorkout() {
@@ -336,15 +400,21 @@ Page({
   // ---------- fase: captura da FC de referencia ----------
 
   renderCapturingRef() {
-    this.addTitle('FC de referencia', 50)
-    this.addLabel('Fique parado alguns segundos', 100, { size: 18 })
+    const [titleY, labelY, hrY, buttonY] = this.layoutStack([
+      { h: 56, gap: 16 },
+      { h: 30, gap: 32 },
+      { h: 80, gap: 40 },
+      { h: 60 }
+    ])
+    this.addTitle('FC de referencia', titleY)
+    this.addLabel('Fique parado alguns segundos', labelY, { size: 20, height: 30 })
     this.hrValueWidget = this.addWidget(widget.TEXT, {
       x: 0,
-      y: 150,
+      y: hrY,
       w: this.w,
-      h: 70,
+      h: 80,
       color: COLOR.text,
-      text_size: 54,
+      text_size: 60,
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
@@ -356,9 +426,9 @@ Page({
     // com sinal fisiologico ausente/de baixa qualidade.
     this.refButton = this.addButton(
       this.lastKnownHr ? 'Usar este valor' : 'Aguardando leitura de FC...',
-      260,
+      buttonY,
       () => this.confirmFcRef(),
-      { height: 56 }
+      { height: 60 }
     )
     if (!this.lastKnownHr) {
       this.refButton.setProperty(prop.MORE, {
@@ -397,10 +467,16 @@ Page({
   // ---------- fase: pronto para a proxima serie ----------
 
   renderSetReady() {
-    this.addTitle(`Serie ${this.session.setNumber}`, 60)
-    this.addLabel('Pronto para comecar?', 110)
-    this.addButton('Iniciar Serie', 200, () => this.startSet())
-    this.addButton('Finalizar Treino', 290, () => this.finishWorkout(), { danger: true, height: 52 })
+    const [titleY, labelY, startY, finishY] = this.layoutStack([
+      { h: 56, gap: 24 },
+      { h: 38, gap: 48 },
+      { h: 72, gap: 20 },
+      { h: 56 }
+    ])
+    this.addTitle(`Serie ${this.session.setNumber}`, titleY)
+    this.addLabel('Pronto para comecar?', labelY)
+    this.addButton('Iniciar Serie', startY, () => this.startSet())
+    this.addButton('Finalizar Treino', finishY, () => this.finishWorkout(), { danger: true, height: 56 })
   },
 
   startSet() {
@@ -424,14 +500,20 @@ Page({
   // ---------- fase: serie em execucao ----------
 
   renderSetActive() {
-    this.addTitle(`Serie ${this.session.setNumber}`, 40)
+    const [titleY, timeY, hrY, buttonY] = this.layoutStack([
+      { h: 56, gap: 12 },
+      { h: 44, gap: 28 },
+      { h: 80, gap: 40 },
+      { h: 72 }
+    ])
+    this.addTitle(`Serie ${this.session.setNumber}`, titleY)
     this.timeWidget = this.addWidget(widget.TEXT, {
       x: 0,
-      y: 90,
+      y: timeY,
       w: this.w,
-      h: 50,
+      h: 44,
       color: COLOR.dim,
-      text_size: 26,
+      text_size: 28,
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
@@ -439,17 +521,17 @@ Page({
     })
     this.hrValueWidget = this.addWidget(widget.TEXT, {
       x: 0,
-      y: 150,
+      y: hrY,
       w: this.w,
-      h: 70,
+      h: 80,
       color: COLOR.text,
-      text_size: 54,
+      text_size: 60,
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
       text: this.lastKnownHr ? String(this.lastKnownHr) : '--'
     })
-    this.addButton('Finalizar Serie', 260, () => this.endSet())
+    this.addButton('Finalizar Serie', buttonY, () => this.endSet())
   },
 
   onSetReading(hr) {
@@ -481,12 +563,23 @@ Page({
     const set = this.session.currentSet
     const exercise = getExerciseByIndex(set.exerciseIndex)
 
-    this.addStepperRow('EXERCICIO', exercise.name, 6, () => this.changeExercise(-1), () => this.changeExercise(1))
-    this.addStepperRow('CARGA (kg)', set.load, 76, () => this.changeLoad(-2.5), () => this.changeLoad(2.5))
-    this.addStepperRow('REPETICOES', set.reps, 146, () => this.changeReps(-1), () => this.changeReps(1))
-    this.addStepperRow('RPE (0-10)', set.rpe, 216, () => this.changeRpe(-1), () => this.changeRpe(1))
+    const [row1Y, row2Y, row3Y, row4Y, buttonY] = this.layoutStack([
+      { h: 76, gap: 8 },
+      { h: 76, gap: 8 },
+      { h: 76, gap: 8 },
+      { h: 76, gap: 20 },
+      { h: 56 }
+    ])
 
-    this.addButton('Calcular Descanso', 296, () => this.computeAndStartRest(), { height: 56 })
+    this.addStepperRow('EXERCICIO', exercise.name, row1Y, () => this.changeExercise(-1), () => this.changeExercise(1))
+    this.addStepperRow('CARGA (kg)', set.load, row2Y, () => this.changeLoad(-2.5), () => this.changeLoad(2.5))
+    this.addStepperRow('REPETICOES', set.reps, row3Y, () => this.changeReps(-1), () => this.changeReps(1))
+    this.addStepperRow('RPE (0-10)', set.rpe, row4Y, () => this.changeRpe(-1), () => this.changeRpe(1))
+
+    // Texto curto de proposito: essa linha fica perto da borda inferior da
+    // tela redonda, onde safeRowWidth() ja limita bastante a largura
+    // disponivel - "Calcular Descanso" nao cabia sem estourar o botao.
+    this.addButton('Calcular', buttonY, () => this.computeAndStartRest(), { height: 56 })
   },
 
   changeExercise(delta) {
@@ -576,32 +669,41 @@ Page({
     const exercise = getExerciseByIndex(set.exerciseIndex)
     const rest = this.session.rest
 
-    this.addTitle(exercise.name, 30)
-    this.addLabel(`Serie ${this.session.setNumber} concluida`, 78, { size: 16 })
+    const [titleY, subY, countdownY, recoveryY, primaryY, skipY] = this.layoutStack([
+      { h: 56, gap: 8 },
+      { h: 30, gap: 24 },
+      { h: 80, gap: 20 },
+      { h: 34, gap: 32 },
+      { h: 60, gap: 16 },
+      { h: 50 }
+    ])
+
+    this.addTitle(exercise.name, titleY)
+    this.addLabel(`Serie ${this.session.setNumber} concluida`, subY, { size: 18, height: 30 })
 
     this.countdownWidget = this.addWidget(widget.TEXT, {
       x: 0,
-      y: 110,
+      y: countdownY,
       w: this.w,
-      h: 70,
+      h: 80,
       color: COLOR.text,
-      text_size: 54,
+      text_size: 60,
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
       text: this.restStatusText()
     })
 
-    this.recoveryWidget = this.addLabel(this.restDetailText(), 185, { size: 18 })
+    this.recoveryWidget = this.addLabel(this.restDetailText(), recoveryY, { size: 20, height: 34 })
 
     this.primaryRestButton = this.addButton(
-      rest.finished ? 'Nova Serie' : 'Aguardando recuperacao',
-      240,
+      rest.finished ? 'Nova Serie' : 'Recuperando...',
+      primaryY,
       () => this.onPrimaryRestClick(),
-      { height: 56 }
+      { height: 60 }
     )
 
-    this.addButton('Pular Descanso', 306, () => this.nextSet(), { danger: true, height: 48 })
+    this.addButton('Pular Descanso', skipY, () => this.nextSet(), { danger: true, height: 50 })
   },
 
   restStatusText() {
@@ -667,7 +769,7 @@ Page({
     if (this.recoveryWidget) this.recoveryWidget.setProperty(prop.TEXT, this.restDetailText())
     if (this.primaryRestButton) {
       this.primaryRestButton.setProperty(prop.MORE, {
-        text: this.session.rest.finished ? 'Nova Serie' : 'Aguardando recuperacao',
+        text: this.session.rest.finished ? 'Nova Serie' : 'Recuperando...',
         normal_color: this.session.rest.finished ? COLOR.primary : COLOR.neutral,
         press_color: this.session.rest.finished ? COLOR.primaryPress : COLOR.neutralPress
       })

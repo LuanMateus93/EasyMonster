@@ -5,10 +5,10 @@
     "appName": "EasyMonster",
     "appType": "app",
     "version": {
-      "code": 1,
+      "code": 2,
       "name": "1.0.0"
     },
-    "icon": "icon.png",
+    "icon": "EasyMonsterIcon.png",
     "vender": "Luan Mateus Cenci Alchieri",
     "description": "Recomendacao adaptativa de intervalo de descanso no treinamento resistido com base em frequencia cardiaca."
   },
@@ -37,8 +37,7 @@
         }
       },
       "platforms": [
-        { "st": "r", "dw": 480 },
-        { "st": "s", "dw": 390 }
+        { "st": "r", "dw": 480 }
       ],
       "designWidth": 480
     }
