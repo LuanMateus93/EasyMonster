@@ -15,6 +15,8 @@
 import { HeartRate } from '@zos/sensor'
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
 import { stop as stopService } from '@zos/app-service'
+import { requestPermission } from '@zos/app'
+import { notify } from '@zos/notification'
 
 import { loadSession, saveSession, clearSession, loadProfile, saveProfile } from '../utils/state'
 import { REST_SERVICE_FILE } from '../utils/constants'
@@ -67,6 +69,17 @@ export default {
       ? existing
       : this.createInitialSession()
 
+    // Pedida cedo (abertura do app) pra ja estar concedida se o usuario
+    // fechar o relogio no meio de uma serie ativa (ver onDestroy abaixo) -
+    // requestPermission e assincrono, entao pedir so na hora do notify()
+    // seria tarde demais.
+    try {
+      requestPermission({
+        permissions: ['device:os.notification'],
+        callback: () => {}
+      })
+    } catch (e) {}
+
     this.resumeSideEffects()
     this.render()
   },
@@ -74,6 +87,26 @@ export default {
   onDestroy() {
     this.stopHrListener()
     this.stopTicker()
+
+    // Se o usuario fechar o relogio com um treino em andamento (qualquer
+    // fase exceto idle - inclui descanso, que tambem ganha depois o aviso
+    // proprio de "descanso concluido" via app-service), avisa que o treino
+    // segue em andamento. Chamado direto aqui (sem app-service) pois
+    // notify() e sincrono (retorna o id da notificacao, nao uma promise) e
+    // a pagina ainda esta viva neste ponto do ciclo de vida.
+    if (this.session && this.session.phase !== 'idle') {
+      try {
+        notify({
+          title: 'EasyMonster',
+          content: 'Treino em andamento. Toque para voltar ao relogio.',
+          vibrate: 1,
+          actions: [{ text: 'Voltar', file: 'page/index' }]
+        })
+      } catch (e) {
+        console.log('nao foi possivel notificar treino em andamento', e)
+      }
+    }
+
     if (this.session) saveSession(this.session)
   },
 

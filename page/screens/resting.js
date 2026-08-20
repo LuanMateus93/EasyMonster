@@ -7,6 +7,7 @@ import { start as startService, stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
 import { REST_SERVICE_FILE } from '../../utils/constants'
 import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
+import { notifyRestFinished } from '../../utils/notifications'
 import { getExerciseByIndex } from '../../utils/exercises'
 import { COLOR, mmss } from '../theme'
 
@@ -137,6 +138,13 @@ export default {
     if (step.done) {
       rest.finished = true
       rest.finishReason = step.reason
+      // O App Service (rest-service.js) tambem pode detectar o fim e notificar
+      // primeiro (ver onRestReading/finishRest) - a flag evita notificar 2x
+      // quando pagina e servico correm juntos por um instante.
+      if (!rest.notified) {
+        rest.notified = true
+        notifyRestFinished()
+      }
       this.persist()
       try {
         stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })

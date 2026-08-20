@@ -15,10 +15,10 @@
 // adianta esse trabalho e garante o aviso.
 
 import { HeartRate } from '@zos/sensor'
-import { notify } from '@zos/notification'
 import { exit } from '@zos/app-service'
 import { loadSession, saveSession } from '../utils/state'
 import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../utils/algorithm'
+import { notifyRestFinished } from '../utils/notifications'
 
 let heartRateSensor = null
 let onChangeHandler = null
@@ -41,12 +41,7 @@ function finishRest(session, reason) {
   session.rest.notified = true
   saveSession(session)
 
-  notify({
-    title: 'EasyMonster',
-    content: 'Descanso concluido. Volte ao relogio para iniciar a proxima serie.',
-    vibrate: 1,
-    actions: [{ text: 'OK' }]
-  })
+  notifyRestFinished()
 
   stopSensor()
   exit()
