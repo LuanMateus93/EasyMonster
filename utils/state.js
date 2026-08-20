@@ -12,7 +12,32 @@
 // @zos/fs (ver docs.zepp.com/docs/guides/framework/device/app-service).
 
 import { readFileSync, writeFileSync, rmSync } from '@zos/fs'
-import { SESSION_FILE } from './constants'
+import { SESSION_FILE, PROFILE_FILE } from './constants'
+
+// Perfil (idade) e independente da sessao de treino: sobrevive a
+// finishWorkout()/clearSession(), que so apagam o progresso do treino
+// atual - o usuario nao deveria precisar reinformar a idade a cada treino.
+export function loadProfile() {
+  try {
+    const raw = readFileSync({ path: PROFILE_FILE, options: { encoding: 'utf8' } })
+    if (!raw) return null
+    return JSON.parse(raw)
+  } catch (e) {
+    return null
+  }
+}
+
+export function saveProfile(profile) {
+  try {
+    writeFileSync({
+      path: PROFILE_FILE,
+      data: JSON.stringify(profile),
+      options: { encoding: 'utf8' }
+    })
+  } catch (e) {
+    console.log('Falha ao salvar perfil', e)
+  }
+}
 
 export function loadSession() {
   try {

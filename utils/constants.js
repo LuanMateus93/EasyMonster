@@ -30,8 +30,15 @@ export const REST_MAX_SECONDS = 300
 export const HR_MIN_PLAUSIBLE = 30
 export const HR_MAX_PLAUSIBLE = 230
 
-// Fallback quando o usuario nao autoriza data:user.info (idade).
-// Usado apenas para nao travar o calculo de FCmax_est.
+// Idade e sempre informada manualmente pelo usuario (tela de configuracao
+// de idade, ver screens/ageSetup.js) - nao ha leitura de perfil do sistema.
+// DEFAULT_AGE e so o valor inicial mostrado no stepper na primeira vez.
 export const DEFAULT_AGE = 30
+export const AGE_MIN = 10
+export const AGE_MAX = 100
+
+// Perfil do usuario (idade) - persiste entre treinos, ao contrario de
+// session.json (que e limpo a cada treino finalizado).
+export const PROFILE_FILE = 'profile.json'
 
 export const REST_SERVICE_FILE = 'app-service/rest-service'

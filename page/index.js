@@ -8,8 +8,9 @@
 //   core     -> ciclo de vida (build/onDestroy), estado da sessao,
 //                sensores/timers, rolagem por gesto, dispatcher de render()
 //   uiKit    -> helpers de widget reaproveitados por todas as telas
-//   screens/ -> uma fase do treino por arquivo (home, capturingRef,
-//                setReady, setActive, setReview, fieldEditor, resting)
+//   screens/ -> uma fase do treino por arquivo (home, ageSetup,
+//                capturingRef, setReady, setActive, setReview, fieldEditor,
+//                resting)
 //
 // Cada modulo de tela so define os metodos que le e escreve; tudo se
 // comunica atraves de `this` (a instancia da pagina), do mesmo jeito que
@@ -18,6 +19,7 @@
 import core from './core'
 import uiKit from './ui-kit'
 import home from './screens/home'
+import ageSetup from './screens/ageSetup'
 import capturingRef from './screens/capturingRef'
 import setReady from './screens/setReady'
 import setActive from './screens/setActive'
@@ -31,6 +33,7 @@ Page(
     core,
     uiKit,
     home,
+    ageSetup,
     capturingRef,
     setReady,
     setActive,

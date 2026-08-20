@@ -38,17 +38,22 @@ export default {
     const exercise = getExerciseByIndex(set.exerciseIndex)
     const rest = this.session.rest
 
-    const [titleY, subY, countdownY, recoveryY, primaryY, skipY] = this.layoutStack([
+    const [titleY, subY, countdownY, hrY, recoveryY, primaryY, secondaryY] = this.layoutStack([
       { h: 56, gap: 8 },
-      { h: 30, gap: 24 },
-      { h: 80, gap: 20 },
-      { h: 34, gap: 32 },
-      { h: 60, gap: 16 },
+      { h: 30, gap: 20 },
+      { h: 80, gap: 16 },
+      { h: 32, gap: 6 },
+      { h: 32, gap: 22 },
+      { h: 60, gap: 14 },
       { h: 50 }
     ])
 
     this.addTitle(exercise.name, titleY)
-    this.addLabel(`Serie ${this.session.setNumber} concluida`, subY, { size: 18, height: 30 })
+    this.addLabel(
+      rest.finished ? `Proxima: Serie ${this.session.setNumber + 1}` : `Serie ${this.session.setNumber} concluida`,
+      subY,
+      { size: 18, height: 30 }
+    )
 
     this.countdownWidget = this.addWidget(widget.TEXT, {
       x: 0,
@@ -63,16 +68,22 @@ export default {
       text: this.restStatusText()
     })
 
-    this.recoveryWidget = this.addLabel(this.restDetailText(), recoveryY, { size: 20, height: 34 })
+    this.hrWidget = this.addLabel(this.restHrText(), hrY, { color: COLOR.text, size: 26, height: 32 })
+    this.recoveryWidget = this.addLabel(this.restRecoveryText(), recoveryY, { color: COLOR.text, size: 24, height: 32 })
 
-    this.primaryRestButton = this.addButton(
-      rest.finished ? 'Nova Serie' : 'Recuperando...',
-      primaryY,
-      () => this.onPrimaryRestClick(),
-      { height: 60 }
-    )
-
-    this.addButton('Pular Descanso', skipY, () => this.nextSet(), { danger: true, height: 50 })
+    if (rest.finished) {
+      this.addButton('Iniciar Serie', primaryY, () => this.startNextSet(), { height: 60 })
+      this.addButton('Finalizar Treino', secondaryY, () => this.finishWorkout(), { danger: true, height: 50 })
+    } else {
+      // Botao inerte: so existe pra mostrar o estado ("Recuperando..."),
+      // a acao de avancar mesmo assim e sempre via "Pular Descanso".
+      this.addButton('Recuperando...', primaryY, () => {}, {
+        height: 60,
+        normalColor: COLOR.neutral,
+        pressColor: COLOR.neutralPress
+      })
+      this.addButton('Pular Descanso', secondaryY, () => this.nextSet(), { danger: true, height: 50 })
+    }
   },
 
   restStatusText() {
@@ -84,11 +95,14 @@ export default {
     return mmss(remaining)
   },
 
-  restDetailText() {
+  restHrText() {
     const rest = this.session.rest
-    const hrText = rest.lastHr ? `FC ${rest.lastHr}` : 'FC --'
-    const recText = `Recuperacao ${Math.round(rest.lastRecoveryPercent || 0)}%`
-    return `${hrText}  |  ${recText}`
+    return rest.lastHr ? `FC ${rest.lastHr} bpm` : 'FC --'
+  },
+
+  restRecoveryText() {
+    const rest = this.session.rest
+    return `Recuperacao ${Math.round(rest.lastRecoveryPercent || 0)}%`
   },
 
   onRestReading(hr) {
@@ -101,13 +115,13 @@ export default {
     rest.lastRecoveryPercent = recoveryPercent(this.session.currentSet.fcFim, hr, this.session.fcRef)
     this.persist()
     this.evaluateRest()
-    this.updateRestTexts()
+    this.refreshRestView()
   },
 
   tickRest() {
     if (!this.session.rest || this.session.rest.finished) return
     this.evaluateRest()
-    this.updateRestTexts()
+    this.refreshRestView()
   },
 
   evaluateRest() {
@@ -133,21 +147,31 @@ export default {
     }
   },
 
-  updateRestTexts() {
-    if (this.countdownWidget) this.countdownWidget.setProperty(prop.TEXT, this.restStatusText())
-    if (this.recoveryWidget) this.recoveryWidget.setProperty(prop.TEXT, this.restDetailText())
-    if (this.primaryRestButton) {
-      this.primaryRestButton.setProperty(prop.MORE, {
-        ...this.primaryRestButton.geom,
-        text: this.session.rest.finished ? 'Nova Serie' : 'Recuperando...',
-        normal_color: this.session.rest.finished ? COLOR.primary : COLOR.neutral,
-        press_color: this.session.rest.finished ? COLOR.primaryPress : COLOR.neutralPress
-      })
+  // Enquanto descansando, so os textos mudam (widgets seguem os mesmos).
+  // Quando a recuperacao termina, o conjunto de botoes muda ("Recuperando" +
+  // "Pular Descanso" vira "Iniciar Serie" + "Finalizar Treino"), entao um
+  // re-render completo e mais simples/confiavel que tentar mutar widgets.
+  refreshRestView() {
+    if (this.session.rest.finished) {
+      this.render()
+    } else {
+      this.updateRestTexts()
     }
   },
 
-  onPrimaryRestClick() {
-    if (this.session.rest.finished) this.nextSet()
+  updateRestTexts() {
+    if (this.countdownWidget) this.countdownWidget.setProperty(prop.TEXT, this.restStatusText())
+    if (this.hrWidget) this.hrWidget.setProperty(prop.TEXT, this.restHrText())
+    if (this.recoveryWidget) this.recoveryWidget.setProperty(prop.TEXT, this.restRecoveryText())
+  },
+
+  startNextSet() {
+    this.session.setNumber += 1
+    this.session.rest = null
+    try {
+      stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
+    } catch (e) {}
+    this.startSet()
   },
 
   nextSet() {

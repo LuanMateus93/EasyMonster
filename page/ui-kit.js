@@ -99,7 +99,7 @@ export default {
     })
   },
 
-  addButton(text, y, onClick, { danger = false, height = 72, width } = {}) {
+  addButton(text, y, onClick, { danger = false, height = 72, width, normalColor, pressColor } = {}) {
     const w = this.safeRowWidth(y, height, width || this.w - 60)
     const x = this.centerX(w)
     const btn = this.addWidget(widget.BUTTON, {
@@ -108,8 +108,8 @@ export default {
       w,
       h: height,
       radius: 20,
-      normal_color: danger ? COLOR.danger : COLOR.primary,
-      press_color: danger ? COLOR.dangerPress : COLOR.primaryPress,
+      normal_color: normalColor != null ? normalColor : (danger ? COLOR.danger : COLOR.primary),
+      press_color: pressColor != null ? pressColor : (danger ? COLOR.dangerPress : COLOR.primaryPress),
       text_size: 30,
       text,
       click_func: onClick

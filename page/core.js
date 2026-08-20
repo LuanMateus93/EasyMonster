@@ -13,12 +13,11 @@
 // via import direto.
 
 import { HeartRate } from '@zos/sensor'
-import { getProfile } from '@zos/user'
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
 import { stop as stopService } from '@zos/app-service'
 
-import { loadSession, saveSession, clearSession } from '../utils/state'
-import { REST_SERVICE_FILE, DEFAULT_AGE } from '../utils/constants'
+import { loadSession, saveSession, clearSession, loadProfile, saveProfile } from '../utils/state'
+import { REST_SERVICE_FILE } from '../utils/constants'
 
 export default {
   build() {
@@ -52,12 +51,22 @@ export default {
     // lista, que e um fallback razoavel.
     this.editingField = null
 
+    // Tela de configuracao de idade (screens/ageSetup.js), sobreposta a
+    // home enquanto ativa. Mesmo tratamento de editingField: nao persiste,
+    // se o app fechar no meio reabre na home.
+    this.editingAge = false
+    this.pendingStartAfterAge = false
+
+    // Perfil (idade) e independente da sessao de treino - ver
+    // utils/state.js. profile.age so e null antes do usuario informar a
+    // idade pela primeira vez.
+    this.profile = loadProfile() || { age: null }
+
     const existing = loadSession()
     this.session = existing && existing.phase && existing.phase !== 'idle'
       ? existing
       : this.createInitialSession()
 
-    this.ensureAge()
     this.resumeSideEffects()
     this.render()
   },
@@ -81,18 +90,13 @@ export default {
     }
   },
 
-  ensureAge() {
-    if (this.session.age) return
-    let age = DEFAULT_AGE
-    try {
-      const profile = getProfile()
-      if (profile && typeof profile.age === 'number' && profile.age > 0) {
-        age = profile.age
-      }
-    } catch (e) {
-      // permissao nao concedida ou API indisponivel - segue com o fallback
-    }
-    this.session.age = age
+  hasAge() {
+    return typeof this.profile.age === 'number' && this.profile.age > 0
+  },
+
+  setAge(age) {
+    this.profile.age = age
+    saveProfile(this.profile)
   },
 
   persist() {
@@ -155,6 +159,10 @@ export default {
 
   render() {
     this.clearWidgets()
+    if (this.editingAge) {
+      this.renderAgeSetup()
+      return
+    }
     switch (this.session.phase) {
       case 'capturing_ref':
         this.renderCapturingRef()
