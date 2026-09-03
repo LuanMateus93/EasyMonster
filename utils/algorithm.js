@@ -1,6 +1,5 @@
-// Algoritmo de recomendacao do tempo de descanso (TCC, secao 3.6).
-// Funcoes puras: recebem numeros, devolvem numeros. Sem I/O, sem UI,
-// sem estado - facilita testar a logica isolada do resto do app.
+// Algoritmo de recomendacao do tempo de descanso.
+// Funcoes puras: recebem numeros, devolvem numeros. Sem I/O, sem UI, sem estado.
 
 import {
   IES_WEIGHTS,

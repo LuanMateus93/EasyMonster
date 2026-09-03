@@ -1,5 +1,8 @@
 // Tela "pronto para a proxima serie": ponte entre series, com opcao de
-// encerrar o treino.
+// encerrar o treino (finalizar, guardando o progresso, ou cancelar,
+// descartando tudo).
+
+import { COLOR } from '../theme'
 
 export default {
   renderSetReady() {
@@ -12,7 +15,16 @@ export default {
     this.addTitle(`Serie ${this.session.setNumber}`, titleY)
     this.addLabel('Pronto para comecar?', labelY)
     this.addButton('Iniciar Serie', startY, () => this.startSet())
-    this.addButton('Finalizar Treino', finishY, () => this.finishWorkout(), { danger: true, height: 56 })
+    this.addButtonRow(finishY, 56, [
+      {
+        text: 'Finalizar Treino',
+        onClick: () => this.completeWorkout(),
+        normalColor: COLOR.neutral,
+        pressColor: COLOR.neutralPress,
+        textSize: 18
+      },
+      { text: 'Cancelar Treino', danger: true, onClick: () => this.cancelWorkout(), textSize: 18 }
+    ])
   },
 
   startSet() {

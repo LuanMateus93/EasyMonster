@@ -1,10 +1,6 @@
-// Notificacao de fim de descanso, disparada de dois lugares possiveis:
-// pela propria pagina (evaluateRest em screens/resting.js, quando o app
-// esta em primeiro plano) ou pelo App Service (app-service/rest-service.js,
-// quando o app foi fechado). Centralizado aqui pra nao divergir o texto/
-// formato entre os dois - foi exatamente uma divergencia (a acao sem o
-// campo "file", exigido pela Zepp OS) que fez a notificacao do servico
-// falhar silenciosamente antes.
+// Notificacao de fim de descanso, disparada pela pagina (screens/resting.js)
+// ou pelo App Service (app-service/rest-service.js). Centralizado aqui pra
+// nao divergir o texto/formato entre os dois.
 
 import { notify } from '@zos/notification'
 

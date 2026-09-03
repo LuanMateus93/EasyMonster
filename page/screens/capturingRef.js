@@ -26,36 +26,36 @@ export default {
       text_style: text_style.NONE,
       text: this.lastKnownHr ? String(this.lastKnownHr) : '--'
     })
-    // O botao so faz algo quando ha leitura valida (ver confirmFcRef).
-    // Enquanto isso ele fica visualmente neutro para deixar claro que
-    // ainda nao da pra prosseguir - RNF07 do TCC exige nao seguir adiante
-    // com sinal fisiologico ausente/de baixa qualidade.
-    this.refButton = this.addButton(
-      this.lastKnownHr ? 'Usar este valor' : 'Aguardando leitura de FC...',
-      buttonY,
-      () => this.confirmFcRef(),
-      { height: 60 }
-    )
-    if (!this.lastKnownHr) {
-      this.refButton.setProperty(prop.MORE, {
-        ...this.refButton.geom,
-        normal_color: COLOR.neutral,
-        press_color: COLOR.neutral
-      })
-    }
+    // Neutro ate haver leitura valida - nao deixa prosseguir sem FC (ver confirmFcRef).
+    // Cancelar fica sempre disponivel, mesmo sem leitura, pra desistir antes
+    // de comecar o treino (ex.: entrou por engano, FC nao esta estabilizando).
+    const hasReading = !!this.lastKnownHr
+    const [confirmBtn] = this.addButtonRow(buttonY, 60, [
+      {
+        text: hasReading ? 'Usar valor' : 'Aguardando...',
+        onClick: () => this.confirmFcRef(),
+        normalColor: hasReading ? COLOR.primary : COLOR.neutral,
+        pressColor: hasReading ? COLOR.primaryPress : COLOR.neutral,
+        textSize: 18
+      },
+      { text: 'Cancelar', danger: true, onClick: () => this.cancelWorkout(), textSize: 18 }
+    ])
+    this.refButton = confirmBtn
   },
 
   onRefReading(hr) {
     if (!isHeartRateReadingValid(hr)) return
     const justArrived = !this.lastKnownHr
     this.lastKnownHr = hr
+    this.session.lastKnownHr = hr
+    this.persist()
     if (this.hrValueWidget) {
       this.hrValueWidget.setProperty(prop.TEXT, String(hr))
     }
     if (justArrived && this.refButton) {
       this.refButton.setProperty(prop.MORE, {
         ...this.refButton.geom,
-        text: 'Usar este valor',
+        text: 'Usar valor',
         normal_color: COLOR.primary,
         press_color: COLOR.primaryPress
       })

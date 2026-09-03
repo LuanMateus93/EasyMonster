@@ -1,6 +1,4 @@
-// Parametros do algoritmo de recomendacao (TCC, secao 3.6).
-// Cada valor esta ligado ao trecho do documento que o define, para
-// facilitar auditoria academica do codigo em relacao ao texto.
+// Parametros do algoritmo de recomendacao de descanso.
 
 export const SESSION_FILE = 'session.json'
 
@@ -30,8 +28,7 @@ export const REST_MAX_SECONDS = 300
 export const HR_MIN_PLAUSIBLE = 30
 export const HR_MAX_PLAUSIBLE = 230
 
-// Idade e sempre informada manualmente pelo usuario (tela de configuracao
-// de idade, ver screens/ageSetup.js) - nao ha leitura de perfil do sistema.
+// Idade e sempre informada manualmente (screens/ageSetup.js).
 // DEFAULT_AGE e so o valor inicial mostrado no stepper na primeira vez.
 export const DEFAULT_AGE = 30
 export const AGE_MIN = 10

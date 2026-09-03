@@ -1,16 +1,14 @@
-// Configuracao de idade: usada no calculo de FCmax_est (algorithm.js,
-// equacao 3.1). Sempre informada manualmente pelo usuario - o app nao tem
-// como saber a idade de ninguem sozinho, entao essa tela e a unica fonte
-// do valor (ver core.js: this.profile.age, persistido em profile.json).
+// Configuracao de idade: usada no calculo de FCmax_est (algorithm.js).
+// Sempre informada manualmente - unica fonte do valor (this.profile.age,
+// persistido em profile.json).
 
 import { widget, align, text_style, prop } from '@zos/ui'
 import { COLOR } from '../theme'
 import { AGE_MIN, AGE_MAX, DEFAULT_AGE } from '../../utils/constants'
 
 export default {
-  // pendingStart: true quando a edicao foi aberta a partir do botao
-  // "Iniciar Treino" sem idade ainda definida - nesse caso, confirmar aqui
-  // encadeia direto pro inicio do treino em vez de so voltar pra home.
+  // pendingStart: true quando aberta a partir de "Iniciar Treino" sem idade
+  // definida - confirmar aqui encadeia direto pro inicio do treino.
   openAgeSetup({ pendingStart = false } = {}) {
     this.ageDraft = this.hasAge() ? this.profile.age : DEFAULT_AGE
     this.pendingStartAfterAge = pendingStart

@@ -1,33 +1,32 @@
 // Ciclo de vida da pagina, estado da sessao, sensores/timers e o dispatcher
-// de render(). O que qualquer tela precisa para existir, mas que nao e
-// especifico de nenhuma tela.
-//
-// build()/onDestroy() sao os unicos hooks reais de uma Page do Zepp OS (nao
-// ha onPause/onResume - ao sair do app a pagina e destruida). Reabrir cai
-// de novo em build(), e e ali que o estado salvo em utils/state.js e relido
-// para reconstruir a fase certa ("continuar de onde parou").
-//
-// render() chama this.renderHome/this.renderCapturingRef/etc., que vivem
-// nos modulos de screens/* - esse acoplamento so existe em tempo de
-// execucao (todos os modulos sao mesclados num so objeto em index.js), nao
-// via import direto.
+// de render(). build()/onDestroy() sao os unicos hooks reais de uma Page do
+// Zepp OS (sem onPause/onResume) - reabrir o app cai de novo em build(),
+// que releem o estado salvo (utils/state.js) para continuar de onde parou.
 
 import { HeartRate } from '@zos/sensor'
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
+import { setPageBrightTime, pauseDropWristScreenOff, pausePalmScreenOff } from '@zos/display'
 import { stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
 import { notify } from '@zos/notification'
+import { onKey, offKey, KEY_HOME, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS } from '@zos/interaction'
 
 import { loadSession, saveSession, clearSession, loadProfile, saveProfile } from '../utils/state'
 import { REST_SERVICE_FILE } from '../utils/constants'
 
+// A tela apagar (timeout, pulso pra baixo, cobrir com a palma) congela a
+// execucao ate acender de novo (em alguns devices pode ate destruir a
+// pagina) - o callback de FC (onCurrentChange) para de disparar nesse
+// intervalo. Enquanto a FC ao vivo importa (capturing_ref/set_active/
+// resting), mantemos a tela acesa pra sensor e app continuarem rodando.
+// 30min cobre qualquer serie/descanso real e e renovado a cada startHrListener().
+const SCREEN_AWAKE_MS = 30 * 60 * 1000
+
 export default {
   build() {
-    // getDeviceInfo exige a permissao "data:os.device.info" no app.json.
-    // Sem ela a chamada lanca excecao e, como e a primeira coisa executada
-    // no build(), nenhum widget chega a ser criado - tela fica em branco
-    // sem nenhum log visivel. Por isso o fallback aqui: mesmo que essa
-    // chamada falhe de novo por outro motivo, o app continua desenhando.
+    // Fallback 480x480 redondo: se getDeviceInfo() falhar (ex.: permissao
+    // "data:os.device.info" ausente), o app continua desenhando em vez de
+    // ficar com a tela em branco sem log nenhum.
     let width = 480
     let height = 480
     let isRound = true
@@ -47,21 +46,16 @@ export default {
     this.hrHandler = null
     this.tickTimer = null
 
-    // Qual campo da tela de registro da serie esta aberto em edicao grande
-    // (null = lista normal de steppers). Vive so na instancia da pagina,
-    // nao e persistido - se o app for fechado no meio da edicao, reabre na
-    // lista, que e um fallback razoavel.
+    // Campo aberto no editor grande (null = lista normal de steppers).
+    // Nao persiste: se o app fechar no meio da edicao, reabre na lista.
     this.editingField = null
 
-    // Tela de configuracao de idade (screens/ageSetup.js), sobreposta a
-    // home enquanto ativa. Mesmo tratamento de editingField: nao persiste,
-    // se o app fechar no meio reabre na home.
+    // Tela de idade (screens/ageSetup.js), sobreposta a home. Tambem nao
+    // persiste - se o app fechar no meio, reabre na home.
     this.editingAge = false
     this.pendingStartAfterAge = false
 
-    // Perfil (idade) e independente da sessao de treino - ver
-    // utils/state.js. profile.age so e null antes do usuario informar a
-    // idade pela primeira vez.
+    // Perfil (idade) e independente da sessao de treino - ver utils/state.js.
     this.profile = loadProfile() || { age: null }
 
     const existing = loadSession()
@@ -69,15 +63,30 @@ export default {
       ? existing
       : this.createInitialSession()
 
-    // Pedida cedo (abertura do app) pra ja estar concedida se o usuario
-    // fechar o relogio no meio de uma serie ativa (ver onDestroy abaixo) -
-    // requestPermission e assincrono, entao pedir so na hora do notify()
-    // seria tarde demais.
+    // Pedida cedo pra ja estar concedida quando onDestroy() precisar notificar
+    // ou iniciar o app-service (requestPermission e assincrono - pedir so
+    // na hora seria tarde, a pagina ja estaria destruida antes do callback).
     try {
       requestPermission({
-        permissions: ['device:os.notification'],
+        permissions: ['device:os.notification', 'device:os.bg_service'],
         callback: () => {}
       })
+    } catch (e) {}
+
+    // onDestroy() sozinho nao sabe por que a pagina foi destruida. HOME/BACK
+    // (clique ou pressionar e segurar - as duas formas de sair pelo botao
+    // fisico) e o unico sinal confiavel de que o usuario decidiu sair;
+    // qualquer outro motivo de encerramento nao deve notificar.
+    this.exitedViaKeyPress = false
+    this.keyHandler = (key, keyEvent) => {
+      if ((key === KEY_HOME || key === KEY_BACK) &&
+          (keyEvent === KEY_EVENT_CLICK || keyEvent === KEY_EVENT_LONG_PRESS)) {
+        this.exitedViaKeyPress = true
+      }
+      return false
+    }
+    try {
+      onKey({ callback: this.keyHandler })
     } catch (e) {}
 
     this.resumeSideEffects()
@@ -87,14 +96,22 @@ export default {
   onDestroy() {
     this.stopHrListener()
     this.stopTicker()
+    try {
+      offKey({ callback: this.keyHandler })
+    } catch (e) {}
 
-    // Se o usuario fechar o relogio com um treino em andamento (qualquer
-    // fase exceto idle - inclui descanso, que tambem ganha depois o aviso
-    // proprio de "descanso concluido" via app-service), avisa que o treino
-    // segue em andamento. Chamado direto aqui (sem app-service) pois
-    // notify() e sincrono (retorna o id da notificacao, nao uma promise) e
-    // a pagina ainda esta viva neste ponto do ciclo de vida.
-    if (this.session && this.session.phase !== 'idle') {
+    // Descanso sem terminar e a pagina fechando (por qualquer motivo): so
+    // agora o app-service assume, pra nao rodar em paralelo com a pagina
+    // aberta e notificar o fim do descanso com o app ainda em uso.
+    if (this.session && this.session.phase === 'resting' && this.session.rest && !this.session.rest.finished) {
+      this.startBackgroundService()
+    }
+
+    // Avisa que o treino segue em andamento so quando o fechamento foi uma
+    // acao explicita do usuario (HOME/BACK) - qualquer outro motivo de
+    // encerramento (ex.: tela apagando sozinha, hoje raro durante o treino
+    // gracas ao keepScreenAwake) nao deve notificar.
+    if (this.exitedViaKeyPress && this.session && this.session.phase !== 'idle') {
       try {
         notify({
           title: 'EasyMonster',
@@ -119,7 +136,8 @@ export default {
       fcRef: null,
       setNumber: 0,
       currentSet: null,
-      rest: null
+      rest: null,
+      lastKnownHr: null
     }
   },
 
@@ -137,9 +155,16 @@ export default {
   },
 
   // Reconstroi sensores/timers coerentes com a fase recuperada do disco.
-  // E aqui que a continuidade em segundo plano vira realidade na tela.
   resumeSideEffects() {
     const phase = this.session.phase
+
+    // lastKnownHr vive so na instancia da pagina - se a tela apagou e o
+    // Zepp OS destruiu/reconstruiu a pagina no meio de uma fase, sem isso
+    // a FC ao vivo voltaria a "--" e endSet() cairia no fallback errado
+    // (fcRef, a FC de repouso do inicio do treino) em vez da ultima leitura real.
+    if (phase === 'capturing_ref' || phase === 'set_active') {
+      this.lastKnownHr = this.session.lastKnownHr || null
+    }
 
     if (phase === 'capturing_ref') {
       this.startHrListener((hr) => this.onRefReading(hr))
@@ -147,10 +172,8 @@ export default {
       this.startHrListener((hr) => this.onSetReading(hr))
       this.startTicker(() => this.updateSetActiveTexts())
     } else if (phase === 'resting') {
-      // O App Service pode ter continuado sozinho enquanto o app estava
-      // fora. Agora que a pagina voltou ao primeiro plano, ela assume de
-      // novo o trabalho e libera o servico (nao ha necessidade das duas
-      // coisas rodando ao mesmo tempo).
+      // Libera o app-service (pode ter continuado sozinho em segundo
+      // plano) - a pagina volta a assumir o trabalho em primeiro plano.
       try {
         stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
       } catch (e) {}
@@ -163,9 +186,20 @@ export default {
 
   startHrListener(onReading) {
     this.stopHrListener()
+    this.keepScreenAwake()
     this.hrSensor = new HeartRate()
     this.hrHandler = () => onReading(this.hrSensor.getCurrent())
     this.hrSensor.onCurrentChange(this.hrHandler)
+  },
+
+  keepScreenAwake() {
+    try {
+      setPageBrightTime({ brightTime: SCREEN_AWAKE_MS })
+      pauseDropWristScreenOff({ duration: SCREEN_AWAKE_MS })
+      pausePalmScreenOff({ duration: SCREEN_AWAKE_MS })
+    } catch (e) {
+      console.log('nao foi possivel manter a tela acesa', e)
+    }
   },
 
   stopHrListener() {
@@ -220,7 +254,11 @@ export default {
 
   // ---------- encerramento ----------
 
-  finishWorkout() {
+  // Para sensores/timers e devolve a pagina ao estado inicial (idle),
+  // limpando a sessao em disco. Usado tanto por completeWorkout() quanto
+  // por cancelWorkout() - a diferenca entre "salvar" e "descartar" fica so
+  // na etapa anterior a essa, que cada um decide chamar ou nao.
+  resetToIdle() {
     this.stopHrListener()
     this.stopTicker()
     try {
@@ -230,5 +268,19 @@ export default {
     clearSession()
     this.session = this.createInitialSession()
     this.render()
+  },
+
+  // Treino encerrado normalmente ("Finalizar Treino"). Ainda nao ha
+  // historico persistido (so a sessao em andamento, sempre descartada ao
+  // terminar) - quando o banco de dados for implementado, o registro do
+  // treino concluido entra aqui, antes de resetToIdle().
+  completeWorkout() {
+    this.resetToIdle()
+  },
+
+  // Treino abortado pelo usuario ("Cancelar Treino", disponivel em
+  // qualquer fase) - descarta a sessao atual sem registrar nada.
+  cancelWorkout() {
+    this.resetToIdle()
   }
 }

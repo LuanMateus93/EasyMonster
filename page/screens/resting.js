@@ -1,5 +1,5 @@
 // Tela de descanso: contagem regressiva adaptativa com base na recuperacao
-// da FC, incluindo o App Service que mantem a logica rodando em segundo
+// da FC. Inicia o App Service, que mantem a logica rodando em segundo
 // plano se o usuario sair do app.
 
 import { widget, align, text_style, prop } from '@zos/ui'
@@ -74,16 +74,33 @@ export default {
 
     if (rest.finished) {
       this.addButton('Iniciar Serie', primaryY, () => this.startNextSet(), { height: 60 })
-      this.addButton('Finalizar Treino', secondaryY, () => this.finishWorkout(), { danger: true, height: 50 })
+      this.addButtonRow(secondaryY, 50, [
+        {
+          text: 'Finalizar Treino',
+          onClick: () => this.completeWorkout(),
+          normalColor: COLOR.neutral,
+          pressColor: COLOR.neutralPress,
+          textSize: 18
+        },
+        { text: 'Cancelar Treino', danger: true, onClick: () => this.cancelWorkout(), textSize: 18 }
+      ])
     } else {
-      // Botao inerte: so existe pra mostrar o estado ("Recuperando..."),
-      // a acao de avancar mesmo assim e sempre via "Pular Descanso".
+      // Botao inerte: so mostra o estado - avancar e sempre via "Pular Descanso".
       this.addButton('Recuperando...', primaryY, () => {}, {
         height: 60,
         normalColor: COLOR.neutral,
         pressColor: COLOR.neutralPress
       })
-      this.addButton('Pular Descanso', secondaryY, () => this.nextSet(), { danger: true, height: 50 })
+      this.addButtonRow(secondaryY, 50, [
+        {
+          text: 'Pular Descanso',
+          onClick: () => this.nextSet(),
+          normalColor: COLOR.neutral,
+          pressColor: COLOR.neutralPress,
+          textSize: 18
+        },
+        { text: 'Cancelar Treino', danger: true, onClick: () => this.cancelWorkout(), textSize: 18 }
+      ])
     }
   },
 
@@ -138,9 +155,8 @@ export default {
     if (step.done) {
       rest.finished = true
       rest.finishReason = step.reason
-      // O App Service (rest-service.js) tambem pode detectar o fim e notificar
-      // primeiro (ver onRestReading/finishRest) - a flag evita notificar 2x
-      // quando pagina e servico correm juntos por um instante.
+      // rest-service.js tambem pode detectar o fim primeiro - a flag evita
+      // notificar 2x quando pagina e servico correm juntos por um instante.
       if (!rest.notified) {
         rest.notified = true
         notifyRestFinished()
@@ -155,10 +171,9 @@ export default {
     }
   },
 
-  // Enquanto descansando, so os textos mudam (widgets seguem os mesmos).
-  // Quando a recuperacao termina, o conjunto de botoes muda ("Recuperando" +
-  // "Pular Descanso" vira "Iniciar Serie" + "Finalizar Treino"), entao um
-  // re-render completo e mais simples/confiavel que tentar mutar widgets.
+  // Enquanto descansando, so os textos mudam. Quando a recuperacao termina,
+  // o conjunto de botoes muda, entao um re-render completo e mais simples
+  // que tentar mutar widgets.
   refreshRestView() {
     if (this.session.rest.finished) {
       this.render()

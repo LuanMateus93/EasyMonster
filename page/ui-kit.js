@@ -1,10 +1,7 @@
 // Helpers de widget reaproveitados por todas as telas: criar/limpar
 // widgets, calcular posicoes que respeitam o vidro redondo do relogio, e
 // montar os elementos comuns (titulo, label, botao, linha de stepper).
-//
-// Cada funcao aqui e um metodo do objeto Page (mesclado em index.js), entao
-// `this` sempre se refere a instancia da pagina - e onde vivem this.w,
-// this.h, this.isRound, this.widgets etc., inicializados em core.js.
+// Mesclado em Page (index.js), entao `this` e a instancia da pagina.
 
 import { createWidget, deleteWidget, widget, align, text_style } from '@zos/ui'
 import { COLOR } from './theme'
@@ -31,9 +28,7 @@ export default {
 
   // Distribui uma coluna de itens verticalmente centralizada em this.h, em
   // vez de posicoes fixas assumindo sempre 480px. Cada item define sua
-  // altura (h) e o espaco livre ate o proximo (gap, ignorado no ultimo).
-  // Resolve o layout "estranho" anterior: blocos colados numa tela e um
-  // vazio enorme sobrando em outra, dependendo do tamanho real do relogio.
+  // altura (h) e o espaco ate o proximo (gap, ignorado no ultimo).
   layoutStack(items) {
     const margin = 16
     let totalH = 0
@@ -52,13 +47,9 @@ export default {
     return ys
   },
 
-  // Numa tela redonda, um retangulo largo perto do topo/base fica com as
-  // pontas cortadas pelo proprio vidro circular do relogio (a largura
-  // visivel encolhe conforme se afasta do centro vertical). Isso e o que
-  // deixava o botao "desajustado" nas fotos do usuario: o botao usava
-  // this.w - 60 (quase o diametro inteiro) numa posicao ja distante do
-  // centro. Aqui calculamos a largura maxima que cabe sem cortar, dada a
-  // faixa vertical [y, y+h] que o widget ocupa.
+  // Numa tela redonda, a largura visivel encolhe conforme o widget se
+  // afasta do centro vertical (vidro circular corta as pontas). Calcula a
+  // largura maxima que cabe sem cortar, dada a faixa vertical [y, y+h].
   safeRowWidth(y, h, maxWidth) {
     if (!this.isRound) return maxWidth
     const r = this.w / 2
@@ -114,27 +105,49 @@ export default {
       text,
       click_func: onClick
     })
-    // setProperty(prop.MORE, ...) do BUTTON exige x/y/w/h no payload - sem
-    // eles a chamada nao aplica nada (nem o texto, nem as cores), entao
-    // guardamos a geometria aqui para reenviar em toda atualizacao parcial.
+    // setProperty(prop.MORE, ...) do BUTTON exige x/y/w/h no payload -
+    // guardamos a geometria para reenviar em toda atualizacao parcial.
     btn.geom = { x, y, w, h: height }
     return btn
   },
 
-  // onOpen (opcional): quando presente, o valor central deixa de ser um TEXT
-  // estatico e vira um BUTTON que abre o editor grande do campo (ver
-  // screens/fieldEditor.js) - o usuario ve o valor maior e pode ajustar por
-  // gesto, em vez de so cutucar o "+"/"-" pequeno repetidas vezes.
+  // Duas acoes lado a lado na mesma linha (ex.: acao principal + "Cancelar
+  // Treino") - permite oferecer cancelar em qualquer fase do treino sem
+  // aumentar a altura do layout em telas que ja usam quase todo o vidro
+  // redondo (resting.js, setReview.js).
+  addButtonRow(y, height, buttons) {
+    const gap = 12
+    const rowW = this.safeRowWidth(y, height, this.w - 40)
+    const btnW = Math.floor((rowW - gap) / 2)
+    const startX = this.centerX(btnW * 2 + gap)
+    return buttons.map((b, i) => {
+      const x = startX + i * (btnW + gap)
+      const btn = this.addWidget(widget.BUTTON, {
+        x,
+        y,
+        w: btnW,
+        h: height,
+        radius: 16,
+        normal_color: b.normalColor != null ? b.normalColor : (b.danger ? COLOR.danger : COLOR.primary),
+        press_color: b.pressColor != null ? b.pressColor : (b.danger ? COLOR.dangerPress : COLOR.primaryPress),
+        text_size: b.textSize || 18,
+        text: b.text,
+        click_func: b.onClick
+      })
+      btn.geom = { x, y, w: btnW, h: height }
+      return btn
+    })
+  },
+
+  // onOpen (opcional): quando presente, o valor central vira um BUTTON que
+  // abre o editor grande do campo (screens/fieldEditor.js) em vez de um TEXT.
   addStepperRow(label, value, y, onDecrement, onIncrement, { prevGlyph = '-', nextGlyph = '+', onOpen } = {}) {
     const rowH = 76
     const rowW = this.safeRowWidth(y, rowH, this.w - 40)
     const startX = this.centerX(rowW)
     const btnW = 56
     const valueY = y + 26
-    // pad separa visualmente o "-"/"+" do valor no meio - sem isso os tres
-    // ficavam com as bordas coladas, parecendo uma pilula so ("tudo junto e
-    // grudado" reportado pelo usuario).
-    const pad = 6
+    const pad = 6 // separa visualmente o "-"/"+" do valor no meio
     const valueGeom = { x: startX + btnW + pad, y: valueY, w: rowW - btnW * 2 - pad * 2, h: 46 }
 
     this.addWidget(widget.TEXT, {
@@ -182,10 +195,7 @@ export default {
           text_style: text_style.NONE,
           text: String(value)
         })
-    // Mesma restricao do BUTTON documentada acima em addButton(): atualizar
-    // so o texto exige reenviar x/y/w/h junto via prop.MORE. Guardamos aqui
-    // pra quem for atualizar o valor depois (ver setReview.js) saber qual
-    // caminho usar.
+    // Mesma restricao do addButton(): atualizar via prop.MORE exige x/y/w/h.
     if (onOpen) valueWidget.geom = valueGeom
 
     this.addWidget(widget.BUTTON, {

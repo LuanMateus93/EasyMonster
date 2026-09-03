@@ -1,21 +1,16 @@
 // Editor grande de um unico campo da serie (exercicio/carga/repeticoes/RPE),
-// aberto ao tocar no valor na tela de registro (setReview.js). Numero maior
-// e uma linha de botoes de ajuste para cada "nivel" de precisao do campo
-// (carga tem 5kg/1kg/0.5kg, os demais so 1 nivel).
+// aberto ao tocar no valor na tela de registro (setReview.js). Uma linha de
+// botoes de ajuste por "nivel" de precisao (carga tem 5kg/1kg/0.5kg).
 
 import { widget, align, text_style } from '@zos/ui'
 import { getExerciseByIndex } from '../../utils/exercises'
 import { COLOR } from '../theme'
 
 export default {
-  // Descreve como exibir/editar cada campo no editor grande. Definido como
-  // metodo (nao constante de modulo) para fechar sobre `this` e sempre ler
-  // o valor atual de this.session.currentSet.
-  //
-  // steps: lista de tamanhos de passo, do mais grosso pro mais fino - cada
-  // um vira uma linha de botoes "-"/"+" no editor. labelForStep formata o
-  // texto de cada botao (exercicio usa '<'/'>' em vez de "-1"/"+1", ja que
-  // nao e um numero).
+  // Descreve como exibir/editar cada campo no editor grande. Metodo (nao
+  // constante de modulo) para fechar sobre `this` e ler this.session.currentSet.
+  // steps: tamanhos de passo do mais grosso pro mais fino, cada um vira uma
+  // linha de botoes "-"/"+" no editor.
   fieldEditorMeta(field) {
     const set = this.session.currentSet
     const numericLabels = (step) => [`-${step}`, `+${step}`]
@@ -32,9 +27,7 @@ export default {
         title: 'CARGA (kg)',
         numeric: true,
         format: () => String(set.load),
-        // 5kg = passo rapido (igual ao padrao do treino nativo da Amazfit),
-        // 1kg e 0.5kg pra ajuste fino ate meio quilo.
-        steps: [5, 1, 0.5],
+        steps: [5, 1, 0.5], // 5kg = passo rapido, 1kg/0.5kg = ajuste fino
         labelForStep: numericLabels,
         change: (delta) => this.changeLoad(delta)
       },
@@ -68,8 +61,7 @@ export default {
     this.render()
   },
 
-  // Uma linha com dois botoes ("-passo" / "+passo") lado a lado, mesmo
-  // padrao visual usado nas 1 a 3 linhas de passo do editor.
+  // Uma linha com dois botoes ("-passo" / "+passo") lado a lado.
   addStepButtonsRow(y, prevLabel, nextLabel, onPrev, onNext) {
     const rowW = this.safeRowWidth(y, 52, this.w - 60)
     const x = this.centerX(rowW)
@@ -107,17 +99,14 @@ export default {
     const meta = this.fieldEditorMeta(this.editingField)
 
     // Refs da lista de steppers pertencem a outra tela (setReview.js) -
-    // zerar evita mexer em widget ja apagado (mesmo cuidado do lado oposto,
-    // em renderSetReview).
+    // zerar evita mexer em widget ja apagado.
     this.exerciseValueWidget = null
     this.loadValueWidget = null
     this.repsValueWidget = null
     this.rpeValueWidget = null
 
-    // Nao ha scroll nesta tela, entao o layout precisa caber nos 480px sem
-    // cortar nada, mesmo no pior caso (carga, com 3 linhas de passo) - os
-    // numeros abaixo foram calculados pra isso, com folga de margem em cima
-    // e embaixo.
+    // Sem scroll nesta tela - layout precisa caber nos 480px mesmo no pior
+    // caso (carga, com 3 linhas de passo).
     const stepRowCount = meta.steps.length
     const items = [{ h: 44, gap: 20 }, { h: 80, gap: 28 }]
     for (let i = 0; i < stepRowCount; i++) {

@@ -19,9 +19,8 @@ export default {
       { h: 56 }
     ])
 
-    // Os refs do editor grande sao da outra tela (renderFieldEditor) - so
-    // existe um dos dois conjuntos de widgets vivo por vez. Zerar aqui evita
-    // que change*() tente atualizar um widget que clearWidgets() ja apagou.
+    // Ref do editor grande e da outra tela (renderFieldEditor) - zerar evita
+    // que change*() tente atualizar um widget ja apagado por clearWidgets().
     this.editorValueWidget = null
 
     this.exerciseValueWidget = this.addStepperRow(
@@ -29,9 +28,8 @@ export default {
       () => this.changeExercise(-1), () => this.changeExercise(1),
       { prevGlyph: '<', nextGlyph: '>', onOpen: () => this.openFieldEditor('exercise') }
     )
-    // Passo rapido de 5kg na lista, igual ao padrao do treino nativo da
-    // Amazfit - ajustes mais finos (1kg, 0.5kg) ficam no editor grande
-    // (abre ao tocar no valor - ver fieldEditor.js).
+    // Passo rapido de 5kg na lista - ajustes finos (1kg, 0.5kg) ficam no
+    // editor grande (abre ao tocar no valor - ver fieldEditor.js).
     this.loadValueWidget = this.addStepperRow(
       'CARGA (kg)', set.load, row2Y,
       () => this.changeLoad(-5), () => this.changeLoad(5),
@@ -48,17 +46,17 @@ export default {
       { onOpen: () => this.openFieldEditor('rpe') }
     )
 
-    // Texto curto de proposito: essa linha fica perto da borda inferior da
-    // tela redonda, onde safeRowWidth() ja limita bastante a largura
-    // disponivel - "Calcular Descanso" nao cabia sem estourar o botao.
-    this.addButton('Calcular', buttonY, () => this.computeAndStartRest(), { height: 56 })
+    // "Cancelar Treino" fica disponivel aqui tambem - permite abandonar o
+    // treino mesmo depois de finalizar a serie, antes de calcular o descanso.
+    this.addButtonRow(buttonY, 56, [
+      { text: 'Calcular', onClick: () => this.computeAndStartRest(), textSize: 20 },
+      { text: 'Cancelar Treino', danger: true, onClick: () => this.cancelWorkout(), textSize: 18 }
+    ])
   },
 
-  // updateFieldWidget mantem os dois lugares onde um valor pode aparecer
-  // (a linha na lista e o numero grande do editor, em fieldEditor.js) em
-  // dia sem um render() completo. So um dos dois esta de fato na tela a
-  // cada momento - o outro ref foi zerado (ver renderSetReview /
-  // renderFieldEditor) e o guard abaixo evita tocar nele.
+  // Atualiza o valor tanto na lista quanto no editor grande (fieldEditor.js)
+  // sem um render() completo. So um dos dois esta na tela a cada momento -
+  // o outro ref foi zerado (ver renderSetReview/renderFieldEditor).
   updateFieldWidget(listWidget, editorField, text) {
     if (listWidget) {
       if (listWidget.geom) {
@@ -124,7 +122,9 @@ export default {
     this.session.phase = 'resting'
     this.persist()
 
-    this.startBackgroundService()
+    // O app-service so deve rodar com a pagina fechada (senao os dois
+    // avaliam a recuperacao em paralelo e o servico pode notificar o fim
+    // do descanso mesmo com o app aberto) - ele e iniciado no onDestroy().
     this.startHrListener((hr) => this.onRestReading(hr))
     this.startTicker(() => this.tickRest())
     this.render()

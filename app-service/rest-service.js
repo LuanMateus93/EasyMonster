@@ -1,18 +1,6 @@
-// App Service (secao "riscos tecnicos", cap. 3.4.1 do TCC, aplicado aqui
-// ao requisito de continuar em segundo plano).
-//
-// Roda separado da pagina. Segundo a documentacao oficial, aqui dentro
-// NAO existem timers (setTimeout) nem UI - so sensor, arquivo e
-// notificacao (docs.zepp.com/docs/guides/framework/device/app-service).
-// Por isso a checagem de recuperacao so acontece quando o sensor de FC
-// entrega uma nova leitura (onCurrentChange), nao numa contagem regressiva
-// ativa. Isso e uma limitacao real da plataforma, nao uma escolha nossa.
-//
-// Objetivo unico deste servico: se o usuario sair do app durante o
-// descanso, continuar acompanhando a FC e avisar (notificacao do sistema)
-// quando o descanso for concluido. A pagina, quando reaberta, sempre
-// recalcula o estado a partir do relogio de parede - este servico so
-// adianta esse trabalho e garante o aviso.
+// App Service: mantem o acompanhamento do descanso com o app fechado.
+// Nao ha timers nem UI aqui (limitacao da plataforma) - a checagem so
+// roda a cada nova leitura do sensor de FC (onCurrentChange).
 
 import { HeartRate } from '@zos/sensor'
 import { exit } from '@zos/app-service'
