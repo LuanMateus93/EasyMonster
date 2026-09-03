@@ -3,7 +3,7 @@
 // grande (ver screens/fieldEditor.js) para o mesmo campo.
 
 import { prop } from '@zos/ui'
-import { getExerciseByIndex, EXERCISES } from '../../utils/exercises'
+import { getExerciseByIndex } from '../../utils/exercises'
 import { computeBaseRest } from '../../utils/algorithm'
 
 export default {
@@ -72,7 +72,7 @@ export default {
 
   changeExercise(delta) {
     const set = this.session.currentSet
-    set.exerciseIndex = ((set.exerciseIndex + delta) % EXERCISES.length + EXERCISES.length) % EXERCISES.length
+    set.exerciseIndex += delta
     this.persist()
     this.updateFieldWidget(this.exerciseValueWidget, 'exercise', getExerciseByIndex(set.exerciseIndex).name)
   },

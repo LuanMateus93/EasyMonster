@@ -87,12 +87,6 @@ export function computeBaseRest({ age, fcRef, fcFim, load, reps, rpe }) {
   return { fcMaxEst, fcRel, oneRepMaxRef, cargaRel, rpeRel, ies, tBase }
 }
 
-// Equacao 3.7 - tempo final, dado o tempo-base ja definido e os acrescimos
-// acumulados (por falta de recuperacao ou por leitura de sensor inadequada).
-export function computeFinalRest(tBase, acrescimosSegundos) {
-  return Math.min(REST_MAX_SECONDS, tBase + acrescimosSegundos)
-}
-
 // Decide o proximo passo do monitoramento de recuperacao (secao 3.6.4):
 // concluido, precisa esperar mais REST_INCREMENT_SECONDS, ou bateu o teto.
 export function evaluateRecoveryStep({ elapsedSeconds, tBase, recoveryReading }) {

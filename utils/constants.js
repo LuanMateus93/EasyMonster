@@ -26,12 +26,12 @@ export const REST_MAX_SECONDS = 300
 // Fora dessa faixa a leitura e tratada como inconsistente (nao usada
 // no calculo, aciona a regra de contingencia de +30s).
 export const HR_MIN_PLAUSIBLE = 30
-export const HR_MAX_PLAUSIBLE = 230
+export const HR_MAX_PLAUSIBLE = 250
 
 // Idade e sempre informada manualmente (screens/ageSetup.js).
 // DEFAULT_AGE e so o valor inicial mostrado no stepper na primeira vez.
 export const DEFAULT_AGE = 30
-export const AGE_MIN = 10
+export const AGE_MIN = 18
 export const AGE_MAX = 100
 
 // Perfil do usuario (idade) - persiste entre treinos, ao contrario de
