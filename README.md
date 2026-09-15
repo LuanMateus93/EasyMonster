@@ -40,3 +40,22 @@ npx zeus build      # gera o pacote .zab final em dist/, quando terminar
 
 Consulte a [documentação oficial do Zepp OS](https://docs.zepp.com/) para
 detalhes sobre simulador, dispositivos suportados e publicação.
+
+### Erro "Cannot find module 'zeppos-app-utils'"
+
+O `@zeppos/zeus-cli` usa `module-alias` internamente para resolver seu
+módulo privado `zeppos-app-utils` a partir do próprio `package.json` do
+`zeus-cli`. A auto-detecção do `module-alias` assume que ele está instalado
+dentro de `node_modules/@zeppos/zeus-cli/node_modules`, e não no nível
+raiz. A estratégia padrão `hoisted` do npm junta todas as cópias iguais de
+`module-alias` numa única pasta no topo, o que quebra essa suposição e
+causa esse erro ao rodar qualquer comando `zeus` (`login`/`preview`/`build`).
+
+Se você encontrar esse erro, crie um `.npmrc` na raiz do projeto com:
+
+```
+install-strategy=nested
+```
+
+e rode `npm install` novamente. Isso mantém cada dependência aninhada
+dentro de quem a pediu (como no npm 2/3), evitando o conflito.
