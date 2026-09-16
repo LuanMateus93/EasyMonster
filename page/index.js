@@ -6,6 +6,7 @@ import core from './core'
 import uiKit from './ui-kit'
 import home from './screens/home'
 import ageSetup from './screens/ageSetup'
+import history from './screens/history'
 import capturingRef from './screens/capturingRef'
 import setReady from './screens/setReady'
 import setActive from './screens/setActive'
@@ -20,6 +21,7 @@ Page(
     uiKit,
     home,
     ageSetup,
+    history,
     capturingRef,
     setReady,
     setActive,

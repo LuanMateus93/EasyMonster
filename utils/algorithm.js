@@ -1,5 +1,4 @@
 // Algoritmo de recomendacao do tempo de descanso.
-// Funcoes puras: recebem numeros, devolvem numeros. Sem I/O, sem UI, sem estado.
 
 import {
   IES_WEIGHTS,
@@ -35,9 +34,10 @@ export function estimateOneRepMax(load, reps) {
 // Equacao 3.4 - carga relativa e RPE normalizada.
 export function relativeLoad(load, oneRepMaxRef) {
   if (!oneRepMaxRef || oneRepMaxRef <= 0) return 0
-  return Math.min(1, load / oneRepMaxRef)
+  return clamp(load / oneRepMaxRef, 0, 1)
 }
 
+//Equação de RPE relativo
 export function relativeRpe(rpe) {
   return clamp(rpe, 0, 10) / 10
 }
@@ -51,7 +51,7 @@ export function exigenceIndex({ fcRel, cargaRel, rpeRel }) {
   )
 }
 
-// Quadro 2 - selecao do tempo-base a partir do IES.
+// Tabela 2 - selecao do tempo-base a partir do IES.
 export function baseRestTime(ies) {
   const range = IES_RANGES.find((r) => ies < r.max)
   return range ? range.tBase : IES_RANGES[IES_RANGES.length - 1].tBase
@@ -87,8 +87,7 @@ export function computeBaseRest({ age, fcRef, fcFim, load, reps, rpe }) {
   return { fcMaxEst, fcRel, oneRepMaxRef, cargaRel, rpeRel, ies, tBase }
 }
 
-// Decide o proximo passo do monitoramento de recuperacao (secao 3.6.4):
-// concluido, precisa esperar mais REST_INCREMENT_SECONDS, ou bateu o teto.
+// Decide o proximo passo do monitoramento de recuperacao (secao 3.6.4)
 export function evaluateRecoveryStep({ elapsedSeconds, tBase, recoveryReading }) {
   if (elapsedSeconds < tBase) {
     return { done: false, reason: 'aguardando-tempo-base' }

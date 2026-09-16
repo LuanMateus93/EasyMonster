@@ -17,3 +17,9 @@ export function mmss(totalSeconds) {
   const r = s % 60
   return `${m}:${r < 10 ? '0' : ''}${r}`
 }
+
+export function formatDateTime(timestamp) {
+  const d = new Date(timestamp)
+  const pad = (n) => (n < 10 ? '0' + n : String(n))
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}

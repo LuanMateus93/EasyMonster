@@ -109,6 +109,25 @@ export default {
       rpe: set.rpe
     })
 
+    // Serie encerrada e ja caracterizada - acumula no session (persistido
+    // junto com o resto), NAO grava no historico ainda. So vira historico de
+    // verdade se o treino for finalizado (completeWorkout(), core.js) -
+    // cancelar o treino descarta a sessao inteira, series incluidas.
+    this.session.completedSets.push({
+      setNumber: this.session.setNumber,
+      exercise: getExerciseByIndex(set.exerciseIndex).name,
+      load: set.load,
+      reps: set.reps,
+      rpe: set.rpe,
+      fcFim: set.fcFim,
+      fcMaxEst: result.fcMaxEst,
+      fcRel: result.fcRel,
+      cargaRel: result.cargaRel,
+      rpeRel: result.rpeRel,
+      ies: result.ies,
+      tBase: result.tBase
+    })
+
     this.session.rest = {
       tBase: result.tBase,
       startedAt: Date.now(),

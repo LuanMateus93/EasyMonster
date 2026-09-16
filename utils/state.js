@@ -5,7 +5,13 @@
 // encontro entre a pagina (foreground) e o App Service (background).
 
 import { readFileSync, writeFileSync, rmSync } from '@zos/fs'
-import { SESSION_FILE, PROFILE_FILE } from './constants'
+import { SESSION_FILE, PROFILE_FILE, HISTORY_FILE, HISTORY_SCHEMA_VERSION } from './constants'
+
+// Sem crypto.randomUUID no runtime do Zepp OS - unicidade local (nao
+// criptografica) basta para identificar deviceId e registros de historico.
+function generateId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
 
 // Perfil (idade) e independente da sessao de treino: sobrevive a
 // completeWorkout()/cancelWorkout() (clearSession()), que so apagam o
@@ -59,5 +65,50 @@ export function clearSession() {
     rmSync({ path: SESSION_FILE })
   } catch (e) {
     // arquivo pode nao existir ainda - tudo bem
+  }
+}
+
+// Identificador estavel do relogio/instalacao, gerado uma vez e guardado no
+// perfil. Vai junto de cada registro do historico para, numa eventual
+// exportacao para um backend com varios usuarios, saber de quem e cada linha.
+export function getDeviceId() {
+  const profile = loadProfile() || {}
+  if (profile.deviceId) return profile.deviceId
+  profile.deviceId = generateId()
+  saveProfile(profile)
+  return profile.deviceId
+}
+
+export function loadHistory() {
+  try {
+    const raw = readFileSync({ path: HISTORY_FILE, options: { encoding: 'utf8' } })
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch (e) {
+    return []
+  }
+}
+
+// Acrescenta um treino concluido ao historico (fields.sets = series daquele
+// treino). Nunca sobrescreve nem remove registros existentes - so cresce,
+// um registro por treino finalizado (nunca por treino cancelado).
+export function appendWorkoutRecord(fields) {
+  const history = loadHistory()
+  history.push({
+    id: generateId(),
+    deviceId: getDeviceId(),
+    schemaVersion: HISTORY_SCHEMA_VERSION,
+    recordedAt: Date.now(),
+    ...fields
+  })
+  try {
+    writeFileSync({
+      path: HISTORY_FILE,
+      data: JSON.stringify(history),
+      options: { encoding: 'utf8' }
+    })
+  } catch (e) {
+    console.log('Falha ao salvar historico', e)
   }
 }

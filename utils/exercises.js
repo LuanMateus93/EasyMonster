@@ -1,5 +1,4 @@
-// Lista de exercicios pre-cadastrados (Figura 1: "exercicio (pre-cadastrados)").
-// Mantida simples e fixa na v1; nao depende de historico nem de backend.
+// Lista de exercicios pre-cadastrados (Figura 1: "exercicio (pre-cadastrados)")
 
 export const EXERCISES = [
   { name: 'Supino Reto' },

@@ -28,13 +28,24 @@ export default {
     this.addLabel('Descanso adaptativo no treino', labelY)
 
     // Idade e usada no calculo de FCmax_est (algorithm.js) - tocar aqui abre
-    // ageSetup.js pra definir ou revisar o valor.
-    this.addButton(
-      this.hasAge() ? `Idade: ${this.profile.age} anos` : 'Definir idade',
-      ageY,
-      () => this.openAgeSetup(),
-      { height: 44, normalColor: COLOR.neutral, pressColor: COLOR.neutralPress }
-    )
+    // ageSetup.js pra definir ou revisar o valor. Historico (screens/history.js)
+    // divide a linha pra nao aumentar a altura do layout.
+    this.addButtonRow(ageY, 44, [
+      {
+        text: this.hasAge() ? `Idade: ${this.profile.age}` : 'Definir idade',
+        onClick: () => this.openAgeSetup(),
+        normalColor: COLOR.neutral,
+        pressColor: COLOR.neutralPress,
+        textSize: 16
+      },
+      {
+        text: 'Historico',
+        onClick: () => this.openHistory(),
+        normalColor: COLOR.neutral,
+        pressColor: COLOR.neutralPress,
+        textSize: 16
+      }
+    ])
 
     this.addButton('Iniciar Treino', buttonY, () => this.startWorkout())
   },
@@ -48,6 +59,7 @@ export default {
     }
     this.session = this.createInitialSession()
     this.session.age = this.profile.age
+    this.session.startedAt = Date.now()
     this.session.phase = 'capturing_ref'
     this.lastKnownHr = null
     this.persist()

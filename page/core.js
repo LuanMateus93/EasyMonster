@@ -11,7 +11,7 @@ import { requestPermission } from '@zos/app'
 import { notify } from '@zos/notification'
 import { onKey, offKey, KEY_HOME, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS } from '@zos/interaction'
 
-import { loadSession, saveSession, clearSession, loadProfile, saveProfile } from '../utils/state'
+import { loadSession, saveSession, clearSession, loadProfile, saveProfile, appendWorkoutRecord } from '../utils/state'
 import { REST_SERVICE_FILE } from '../utils/constants'
 
 // A tela apagar (timeout, pulso pra baixo, cobrir com a palma) congela a
@@ -54,6 +54,15 @@ export default {
     // persiste - se o app fechar no meio, reabre na home.
     this.editingAge = false
     this.pendingStartAfterAge = false
+
+    // Tela de historico (screens/history.js), sobreposta a home. So leitura,
+    // recarregada do disco a cada abertura (openHistory()) - nao precisa
+    // persistir nada daqui.
+    this.viewingHistory = false
+    this.historyRecords = []
+    this.historyIndex = 0
+    this.historySetIndex = 0
+    this.historyView = 'workouts'
 
     // Perfil (idade) e independente da sessao de treino - ver utils/state.js.
     this.profile = loadProfile() || { age: null }
@@ -137,7 +146,12 @@ export default {
       setNumber: 0,
       currentSet: null,
       rest: null,
-      lastKnownHr: null
+      lastKnownHr: null,
+      startedAt: null,
+      // Series ja calculadas (setReview.js/computeAndStartRest) no treino em
+      // andamento. So vira historico (utils/state.js) se o treino terminar
+      // por completeWorkout() - cancelWorkout() descarta junto com o resto.
+      completedSets: []
     }
   },
 
@@ -226,6 +240,10 @@ export default {
 
   render() {
     this.clearWidgets()
+    if (this.viewingHistory) {
+      this.renderHistory()
+      return
+    }
     if (this.editingAge) {
       this.renderAgeSetup()
       return
@@ -270,16 +288,26 @@ export default {
     this.render()
   },
 
-  // Treino encerrado normalmente ("Finalizar Treino"). Ainda nao ha
-  // historico persistido (so a sessao em andamento, sempre descartada ao
-  // terminar) - quando o banco de dados for implementado, o registro do
-  // treino concluido entra aqui, antes de resetToIdle().
+  // Treino encerrado normalmente ("Finalizar Treino"). So agora as series
+  // acumuladas em session.completedSets (setReview.js/computeAndStartRest)
+  // viram um registro no historico - um treino, com todas as suas series
+  // dentro. Sem series concluidas (finalizou antes de calcular a primeira),
+  // nao ha nada pra registrar.
   completeWorkout() {
+    if (this.session && this.session.completedSets && this.session.completedSets.length > 0) {
+      appendWorkoutRecord({
+        startedAt: this.session.startedAt,
+        age: this.session.age,
+        fcRef: this.session.fcRef,
+        sets: this.session.completedSets
+      })
+    }
     this.resetToIdle()
   },
 
   // Treino abortado pelo usuario ("Cancelar Treino", disponivel em
-  // qualquer fase) - descarta a sessao atual sem registrar nada.
+  // qualquer fase) - descarta a sessao inteira, series ja calculadas
+  // incluidas. Nada e gravado no historico.
   cancelWorkout() {
     this.resetToIdle()
   }
