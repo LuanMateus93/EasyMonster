@@ -3,26 +3,45 @@
 // grande (ver screens/fieldEditor.js) para o mesmo campo.
 
 import { prop } from '@zos/ui'
-import { getExerciseByIndex } from '../../utils/exercises'
+import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'
+import { EXERCISES, EXERCISE_GROUPS } from '../../utils/constants'
 import { computeBaseRest } from '../../utils/algorithm'
 
 export default {
   renderSetReview() {
     const set = this.session.currentSet
-    const exercise = getExerciseByIndex(set.exerciseIndex)
+    const exercise = EXERCISES[set.exerciseIndex]
 
-    const [row1Y, row2Y, row3Y, row4Y, buttonY] = this.layoutStack([
-      { h: 76, gap: 14 },
-      { h: 76, gap: 14 },
-      { h: 76, gap: 14 },
-      { h: 76, gap: 24 },
-      { h: 56 }
+    // Com GRUPO + EXERCICIO + CARGA + REPETICOES + RPE + botoes, o conteudo
+    // passa da altura da tela - a pagina rola livremente (arrastar o dedo)
+    // pra revelar o que nao coube, em vez de tentar espremer tudo.
+    setScrollMode({ mode: SCROLL_MODE_FREE })
+
+    const [, groupY, row1Y, row2Y, row3Y, row4Y, buttonY, spacerY] = this.layoutStack([
+      // Espacador inicial (sem widget) - sem ele, GRUPO cai colado no topo
+      // do vidro redondo (y=16) e a curvatura estreita demais a linha,
+      // cortando o nome do grupo (ex.: "Panturrilha").
+      { h: 0, gap: 36 },
+      { h: 84, gap: 16 },
+      { h: 84, gap: 16 },
+      { h: 84, gap: 16 },
+      { h: 84, gap: 16 },
+      { h: 84, gap: 24 },
+      { h: 76, gap: 20 },
+      // Espacador final (sem widget) - da margem pra rolar os botoes pra
+      // longe da borda curva de baixo em vez de pararem colados nela.
+      { h: 120 }
     ])
 
     // Ref do editor grande e da outra tela (renderFieldEditor) - zerar evita
     // que change*() tente atualizar um widget ja apagado por clearWidgets().
     this.editorValueWidget = null
 
+    this.groupValueWidget = this.addStepperRow(
+      'GRUPO', exercise.group, groupY,
+      () => this.changeGroup(-1), () => this.changeGroup(1),
+      { prevGlyph: '<', nextGlyph: '>', valueTextSize: 20 }
+    )
     this.exerciseValueWidget = this.addStepperRow(
       'EXERCICIO', exercise.name, row1Y,
       () => this.changeExercise(-1), () => this.changeExercise(1),
@@ -48,10 +67,11 @@ export default {
 
     // "Cancelar Treino" fica disponivel aqui tambem - permite abandonar o
     // treino mesmo depois de finalizar a serie, antes de calcular o descanso.
-    this.addButtonRow(buttonY, 56, [
-      { text: 'Calcular', onClick: () => this.computeAndStartRest(), textSize: 20 },
-      { text: 'Cancelar Treino', danger: true, onClick: () => this.cancelWorkout(), textSize: 18 }
+    this.addButtonRow(buttonY, 76, [
+      { text: 'Calcular', onClick: () => this.computeAndStartRest(), textSize: 26 },
+      { text: 'Cancelar Treino', danger: true, onClick: () => this.cancelWorkout(), textSize: 22 }
     ])
+    this.addSpacer(spacerY, 120)
   },
 
   // Atualiza o valor tanto na lista quanto no editor grande (fieldEditor.js)
@@ -70,11 +90,45 @@ export default {
     }
   },
 
+  changeGroup(delta) {
+    const set = this.session.currentSet
+    const currentGroup = EXERCISES[set.exerciseIndex].group
+    const groupIndex = EXERCISE_GROUPS.indexOf(currentGroup)
+
+    let nextGroupIndex
+    if (delta > 0) {
+      nextGroupIndex = groupIndex + 1 >= EXERCISE_GROUPS.length ? 0 : groupIndex + 1
+    } else {
+      nextGroupIndex = groupIndex - 1 < 0 ? EXERCISE_GROUPS.length - 1 : groupIndex - 1
+    }
+    const nextGroup = EXERCISE_GROUPS[nextGroupIndex]
+
+    // Troca de grupo sempre cai no primeiro exercicio do novo grupo.
+    set.exerciseIndex = EXERCISES.findIndex((e) => e.group === nextGroup)
+    this.persist()
+    this.updateFieldWidget(this.groupValueWidget, 'group', nextGroup)
+    this.updateFieldWidget(this.exerciseValueWidget, 'exercise', EXERCISES[set.exerciseIndex].name)
+  },
+
   changeExercise(delta) {
     const set = this.session.currentSet
-    set.exerciseIndex += delta
+    const currentGroup = EXERCISES[set.exerciseIndex].group
+    // So circula dentro do grupo atual - trocar de grupo e responsabilidade
+    // do stepper GRUPO (changeGroup), nao deste.
+    const groupIndices = EXERCISES
+      .map((_, i) => i)
+      .filter((i) => EXERCISES[i].group === currentGroup)
+    const position = groupIndices.indexOf(set.exerciseIndex)
+
+    let nextPosition
+    if (delta > 0) {
+      nextPosition = position + 1 >= groupIndices.length ? 0 : position + 1
+    } else {
+      nextPosition = position - 1 < 0 ? groupIndices.length - 1 : position - 1
+    }
+    set.exerciseIndex = groupIndices[nextPosition]
     this.persist()
-    this.updateFieldWidget(this.exerciseValueWidget, 'exercise', getExerciseByIndex(set.exerciseIndex).name)
+    this.updateFieldWidget(this.exerciseValueWidget, 'exercise', EXERCISES[set.exerciseIndex].name)
   },
 
   changeLoad(delta) {
@@ -115,7 +169,7 @@ export default {
     // cancelar o treino descarta a sessao inteira, series incluidas.
     this.session.completedSets.push({
       setNumber: this.session.setNumber,
-      exercise: getExerciseByIndex(set.exerciseIndex).name,
+      exercise: EXERCISES[set.exerciseIndex].name,
       load: set.load,
       reps: set.reps,
       rpe: set.rpe,

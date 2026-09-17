@@ -50,8 +50,16 @@ export default {
   // Numa tela redonda, a largura visivel encolhe conforme o widget se
   // afasta do centro vertical (vidro circular corta as pontas). Calcula a
   // largura maxima que cabe sem cortar, dada a faixa vertical [y, y+h].
+  //
+  // So vale pra quem cabe na altura fisica real (this.h): linha que so
+  // existe porque a pagina rola (SCROLL_MODE_FREE, y+h > this.h) nao tem
+  // uma posicao fisica fixa no vidro - a curvatura depende de onde a
+  // rolagem deixa ela na hora, nao da posicao absoluta no layout. Tratar
+  // como "fora dos limites" fazia o calculo assumir perto da borda curva
+  // e forcar a largura minima (80px), espremendo a linha inteira.
   safeRowWidth(y, h, maxWidth) {
     if (!this.isRound) return maxWidth
+    if (y < 0 || y + h > this.h) return maxWidth
     const r = this.w / 2
     const cy = this.h / 2
     const dy = Math.max(Math.abs(y - cy), Math.abs(y + h - cy))
@@ -141,22 +149,24 @@ export default {
 
   // onOpen (opcional): quando presente, o valor central vira um BUTTON que
   // abre o editor grande do campo (screens/fieldEditor.js) em vez de um TEXT.
-  addStepperRow(label, value, y, onDecrement, onIncrement, { prevGlyph = '-', nextGlyph = '+', onOpen } = {}) {
-    const rowH = 76
+  // valueTextSize (opcional): tamanho do texto do valor central - menor que
+  // o padrao (24) ajuda quando o valor e um texto mais longo (ex.: GRUPO).
+  addStepperRow(label, value, y, onDecrement, onIncrement, { prevGlyph = '-', nextGlyph = '+', onOpen, valueTextSize = 24 } = {}) {
+    const rowH = 84
     const rowW = this.safeRowWidth(y, rowH, this.w - 40)
     const startX = this.centerX(rowW)
-    const btnW = 56
+    const btnW = 58
     const valueY = y + 26
     const pad = 6 // separa visualmente o "-"/"+" do valor no meio
-    const valueGeom = { x: startX + btnW + pad, y: valueY, w: rowW - btnW * 2 - pad * 2, h: 46 }
+    const valueGeom = { x: startX + btnW + pad, y: valueY, w: rowW - btnW * 2 - pad * 2, h: 52 }
 
     this.addWidget(widget.TEXT, {
       x: startX,
       y,
       w: rowW,
-      h: 24,
+      h: 26,
       color: COLOR.dim,
-      text_size: 18,
+      text_size: 20,
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
@@ -167,29 +177,29 @@ export default {
       x: startX,
       y: valueY,
       w: btnW,
-      h: 46,
-      radius: 14,
+      h: 52,
+      radius: 16,
       normal_color: COLOR.neutral,
       press_color: COLOR.neutralPress,
       text: prevGlyph,
-      text_size: 26,
+      text_size: 28,
       click_func: onDecrement
     })
 
     const valueWidget = onOpen
       ? this.addWidget(widget.BUTTON, {
           ...valueGeom,
-          radius: 12,
+          radius: 14,
           normal_color: COLOR.neutral,
           press_color: COLOR.neutralPress,
           text: String(value),
-          text_size: 24,
+          text_size: valueTextSize,
           click_func: onOpen
         })
       : this.addWidget(widget.TEXT, {
           ...valueGeom,
           color: COLOR.text,
-          text_size: 24,
+          text_size: valueTextSize,
           align_h: align.CENTER_H,
           align_v: align.CENTER_V,
           text_style: text_style.NONE,
@@ -202,15 +212,35 @@ export default {
       x: startX + rowW - btnW,
       y: valueY,
       w: btnW,
-      h: 46,
-      radius: 14,
+      h: 52,
+      radius: 16,
       normal_color: COLOR.neutral,
       press_color: COLOR.neutralPress,
       text: nextGlyph,
-      text_size: 26,
+      text_size: 28,
       click_func: onIncrement
     })
 
     return valueWidget
+  },
+
+  // Widget sem conteudo visivel, so pra estender a altura total do
+  // conteudo da pagina em SCROLL_MODE_FREE. Sem isso, o scroll para
+  // exatamente onde o ultimo widget termina - se esse widget cair perto
+  // da borda curva de baixo do vidro redondo, fica sem como puxar ele
+  // pra uma posicao mais central/legivel.
+  addSpacer(y, h) {
+    return this.addWidget(widget.TEXT, {
+      x: 0,
+      y,
+      w: 1,
+      h,
+      color: COLOR.text,
+      text_size: 1,
+      align_h: align.CENTER_H,
+      align_v: align.CENTER_V,
+      text_style: text_style.NONE,
+      text: ''
+    })
   }
 }

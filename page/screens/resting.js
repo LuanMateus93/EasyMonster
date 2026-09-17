@@ -8,7 +8,7 @@ import { requestPermission } from '@zos/app'
 import { REST_SERVICE_FILE } from '../../utils/constants'
 import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
 import { notifyRestFinished } from '../../utils/notifications'
-import { getExerciseByIndex } from '../../utils/exercises'
+import { EXERCISES } from '../../utils/constants'
 import { COLOR, mmss } from '../theme'
 
 export default {
@@ -36,7 +36,7 @@ export default {
 
   renderResting() {
     const set = this.session.currentSet
-    const exercise = getExerciseByIndex(set.exerciseIndex)
+    const exercise = EXERCISES[set.exerciseIndex]
     const rest = this.session.rest
 
     const [titleY, subY, countdownY, hrY, recoveryY, primaryY, secondaryY] = this.layoutStack([

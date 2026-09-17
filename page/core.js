@@ -10,6 +10,7 @@ import { stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
 import { notify } from '@zos/notification'
 import { onKey, offKey, KEY_HOME, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS } from '@zos/interaction'
+import { scrollTo } from '@zos/page'
 
 import { loadSession, saveSession, clearSession, loadProfile, saveProfile, appendWorkoutRecord } from '../utils/state'
 import { REST_SERVICE_FILE } from '../utils/constants'
@@ -240,6 +241,13 @@ export default {
 
   render() {
     this.clearWidgets()
+    // Todas as telas sao a mesma pagina nativa (so trocamos o conteudo) -
+    // a posicao de rolagem e global e nao reseta sozinha ao trocar de
+    // fase. Sem isso, sair de uma tela rolada (setReview.js) deixava
+    // qualquer tela seguinte "presa" na mesma posicao de rolagem.
+    try {
+      scrollTo(0)
+    } catch (e) {}
     if (this.viewingHistory) {
       this.renderHistory()
       return

@@ -3,7 +3,7 @@
 // botoes de ajuste por "nivel" de precisao (carga tem 5kg/1kg/0.5kg).
 
 import { widget, align, text_style } from '@zos/ui'
-import { getExerciseByIndex } from '../../utils/exercises'
+import { EXERCISES } from '../../utils/constants'
 import { COLOR } from '../theme'
 
 export default {
@@ -18,7 +18,7 @@ export default {
       exercise: {
         title: 'EXERCICIO',
         numeric: false,
-        format: () => getExerciseByIndex(set.exerciseIndex).name,
+        format: () => EXERCISES[set.exerciseIndex].name,
         steps: [1],
         labelForStep: () => ['<', '>'],
         change: (delta) => this.changeExercise(delta)
