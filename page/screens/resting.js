@@ -5,9 +5,9 @@
 import { widget, align, text_style, prop } from '@zos/ui'
 import { start as startService, stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
+import { notify } from '@zos/notification'
 import { REST_SERVICE_FILE } from '../../utils/constants'
 import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
-import { notifyRestFinished } from '../../utils/notifications'
 import { EXERCISES } from '../../utils/constants'
 import { COLOR, mmss } from '../theme'
 
@@ -159,7 +159,16 @@ export default {
       // notificar 2x quando pagina e servico correm juntos por um instante.
       if (!rest.notified) {
         rest.notified = true
-        notifyRestFinished()
+        try {
+          notify({
+            title: 'EasyMonster',
+            content: 'Descanso concluido. Volte ao relogio para iniciar a proxima serie.',
+            vibrate: 1,
+            actions: [{ text: 'Abrir', file: 'page/index' }]
+          })
+        } catch (e) {
+          console.log('nao foi possivel notificar fim do descanso', e)
+        }
       }
       this.persist()
       try {

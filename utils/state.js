@@ -1,21 +1,14 @@
-// Persistencia do estado da sessao ativa em disco (@zos/fs). Paginas do
-// Zepp OS nao tem onPause/onResume, so onInit/onDestroy - por isso todo
-// evento relevante grava aqui, com timestamp em relogio de parede, para o
-// app recalcular onde o usuario estava ao reabrir. Tambem e o ponto de
-// encontro entre a pagina (foreground) e o App Service (background).
+// Persistencia dos dados sessão de treino em andamento, perfil do usuário, histórico de treinos concluídos
 
 import { readFileSync, writeFileSync, rmSync } from '@zos/fs'
 import { SESSION_FILE, PROFILE_FILE, HISTORY_FILE, HISTORY_SCHEMA_VERSION } from './constants'
 
-// Sem crypto.randomUUID no runtime do Zepp OS - unicidade local (nao
-// criptografica) basta para identificar deviceId e registros de historico.
+// Gera IDs para indentificações
 function generateId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-// Perfil (idade) e independente da sessao de treino: sobrevive a
-// completeWorkout()/cancelWorkout() (clearSession()), que so apagam o
-// progresso do treino atual.
+// Lê o arquivo PROFILE_FILE
 export function loadProfile() {
   try {
     const raw = readFileSync({ path: PROFILE_FILE, options: { encoding: 'utf8' } })
@@ -26,6 +19,7 @@ export function loadProfile() {
   }
 }
 
+//Salva informações no arquivo PROFILE_FILE
 export function saveProfile(profile) {
   try {
     writeFileSync({
@@ -38,6 +32,7 @@ export function saveProfile(profile) {
   }
 }
 
+// Lê o arquivo SESSION_FILE
 export function loadSession() {
   try {
     const raw = readFileSync({ path: SESSION_FILE, options: { encoding: 'utf8' } })
@@ -48,6 +43,7 @@ export function loadSession() {
   }
 }
 
+//Salva informações no arquivo SESSION_FILE
 export function saveSession(session) {
   try {
     writeFileSync({
@@ -56,10 +52,11 @@ export function saveSession(session) {
       options: { encoding: 'utf8' }
     })
   } catch (e) {
-    console.log('Falha ao salvar sessao', e)
+    console.log('Falha ao salvar sessão', e)
   }
 }
 
+//Função pra limpar SESSION_FILE pra poder criar uma nova sessão depois
 export function clearSession() {
   try {
     rmSync({ path: SESSION_FILE })
@@ -68,9 +65,7 @@ export function clearSession() {
   }
 }
 
-// Identificador estavel do relogio/instalacao, gerado uma vez e guardado no
-// perfil. Vai junto de cada registro do historico para, numa eventual
-// exportacao para um backend com varios usuarios, saber de quem e cada linha.
+// Retorna o ID em PROFILE_FILE caso tenha senão adiciona o ID nele
 export function getDeviceId() {
   const profile = loadProfile() || {}
   if (profile.deviceId) return profile.deviceId
@@ -79,6 +74,7 @@ export function getDeviceId() {
   return profile.deviceId
 }
 
+//Lê o arquivo HISTORY_FILE
 export function loadHistory() {
   try {
     const raw = readFileSync({ path: HISTORY_FILE, options: { encoding: 'utf8' } })
@@ -90,9 +86,7 @@ export function loadHistory() {
   }
 }
 
-// Acrescenta um treino concluido ao historico (fields.sets = series daquele
-// treino). Nunca sobrescreve nem remove registros existentes - so cresce,
-// um registro por treino finalizado (nunca por treino cancelado).
+//Salva o treino no HISTORY_FILE
 export function appendWorkoutRecord(fields) {
   const history = loadHistory()
   history.push({
