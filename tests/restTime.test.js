@@ -1,0 +1,115 @@
+// Testes da geracao do tempo de descanso pelo app: tempo-base calculado a
+// partir da serie (setReview.js) e ajuste durante o descanso conforme a
+// recuperacao da FC (resting.js).
+//
+// As leituras de FC sao entregues direto a onRestReading(hr), a mesma funcao
+// que o sensor do relogio chama - por isso o sensor nao precisa ser simulado.
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { criarTreino, calcularSerie, passarSegundos, tempoDeDescanso } from './helpers'
+
+// APIs do relogio executadas neste teste:
+// - salvar a sessao a cada mudanca do descanso (utils/state.js)
+// - notificar e parar o servico quando o descanso termina (resting.js)
+vi.mock('@zos/fs', () => ({ writeFileSync: () => {} }))
+vi.mock('@zos/notification', () => ({ notify: () => {} }))
+vi.mock('@zos/app-service', () => ({ stop: () => {} }))
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 8, 23, 18, 0, 0))
+})
+
+// Descarta o timer do descanso criado pelo app, para nao disparar no proximo teste.
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('Tempo-base gerado apos a serie', () => {
+  it.each([
+    { nome: 'leve', perfil: { age: 25, fcRef: 70 }, serie: { fcFim: 90, load: 20, reps: 30, rpe: 3 }, esperado: 60 },
+    { nome: 'moderada', perfil: { age: 30, fcRef: 70 }, serie: { fcFim: 120, load: 60, reps: 10, rpe: 6 }, esperado: 90 },
+    { nome: 'pesada', perfil: { age: 30, fcRef: 70 }, serie: { fcFim: 150, load: 80, reps: 10, rpe: 8 }, esperado: 120 },
+    { nome: 'intensa', perfil: { age: 30, fcRef: 60 }, serie: { fcFim: 180, load: 100, reps: 3, rpe: 10 }, esperado: 180 }
+  ])('serie $nome gera descanso de $esperado s', ({ perfil, serie, esperado }) => {
+    const treino = criarTreino(perfil)
+    calcularSerie(treino, serie)
+
+    expect(treino.session.phase).toBe('resting')
+    expect(treino.session.rest.tBase).toBe(esperado)
+    expect(treino.session.rest.finished).toBe(false)
+  })
+})
+
+// Nos testes abaixo: FC de referencia 70 e FC final 150, tempo-base de 120s.
+// 50% de recuperacao corresponde a FC 110.
+function iniciarDescanso() {
+  const treino = criarTreino({ age: 30, fcRef: 70 })
+  calcularSerie(treino, { fcFim: 150, load: 80, reps: 10, rpe: 8 })
+  expect(treino.session.rest.tBase).toBe(120)
+  return treino
+}
+
+describe('Ajuste do descanso conforme a recuperacao da FC', () => {
+  it('calcula o percentual de recuperacao a cada leitura de FC', () => {
+    const treino = iniciarDescanso()
+
+    treino.onRestReading(130)
+    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(25)
+
+    treino.onRestReading(110)
+    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(50)
+  })
+
+  it('ignora leituras de FC implausiveis', () => {
+    const treino = iniciarDescanso()
+    treino.onRestReading(130)
+    treino.onRestReading(0)
+    treino.onRestReading(300)
+
+    expect(treino.session.rest.lastHr).toBe(130)
+    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(25)
+  })
+
+  it('FC recuperada: o descanso termina exatamente no tempo-base', () => {
+    const treino = iniciarDescanso()
+    passarSegundos(60)
+    treino.onRestReading(105)
+
+    passarSegundos(59)
+    expect(treino.session.rest.finished).toBe(false)
+
+    passarSegundos(1)
+    expect(treino.session.rest.finished).toBe(true)
+    expect(treino.session.rest.finishReason).toBe('recuperacao-atingida')
+    expect(tempoDeDescanso(treino)).toBe(120)
+  })
+
+  it('recuperacao insuficiente: o descanso e estendido em 30s', () => {
+    const treino = iniciarDescanso()
+    treino.onRestReading(140) // 12,5%
+    passarSegundos(120)
+
+    expect(treino.session.rest.finished).toBe(false)
+    expect(treino.session.rest.incrementsApplied).toBe(30)
+
+    treino.onRestReading(108) // 52,5%
+    passarSegundos(30)
+    expect(treino.session.rest.finished).toBe(true)
+    expect(treino.session.rest.finishReason).toBe('recuperacao-atingida')
+    expect(tempoDeDescanso(treino)).toBe(150)
+  })
+
+  it('FC que nunca se recupera: o descanso termina no teto de 300s', () => {
+    const treino = iniciarDescanso()
+    treino.onRestReading(145)
+
+    passarSegundos(299)
+    expect(treino.session.rest.finished).toBe(false)
+
+    passarSegundos(1)
+    expect(treino.session.rest.finished).toBe(true)
+    expect(treino.session.rest.finishReason).toBe('teto-300s')
+    expect(tempoDeDescanso(treino)).toBe(300)
+  })
+})

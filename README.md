@@ -41,6 +41,35 @@ npx zeus build      # gera o pacote .zab final em dist/, quando terminar
 Consulte a [documentação oficial do Zepp OS](https://docs.zepp.com/) para
 detalhes sobre simulador, dispositivos suportados e publicação.
 
+## Testes automatizados
+
+Os testes usam [Vitest](https://vitest.dev/) e rodam no Node, sem relógio
+nem simulador:
+
+```bash
+npm test               # executa todos os testes
+npm run test:watch     # reexecuta a cada alteração
+npm run test:coverage  # gera relatório de cobertura (coverage/index.html)
+```
+
+Os testes cobrem apenas a lógica de cálculo do app, não a interface. As APIs
+do Zepp OS (`@zos/*`) não existem fora do relógio, então cada arquivo de
+teste simula (`vi.mock`) apenas as funções que realmente executa — por
+exemplo, `@zos/fs` como arquivos em memória. As leituras de FC são
+entregues direto às funções que o sensor chamaria (`onRestReading`), sem
+simular o sensor.
+
+- `tests/algorithm.test.js` — equações do algoritmo (FCmax, FC relativa,
+  1RM, carga relativa, RPE, IES, tempo-base, recuperação), parâmetros do
+  IES, validação da leitura de FC e regra de monitoramento do descanso.
+- `tests/restTime.test.js` — tempo de descanso gerado pelo app após a
+  série e seu ajuste pela recuperação da FC (término no tempo-base,
+  extensão de 30s e teto de 300s).
+- `tests/history.test.js` — valores gravados de cada série e registro do
+  treino finalizado no histórico.
+- `tests/state.test.js` — persistência do perfil (idade) e da sessão em
+  andamento, leitura de arquivos vazios/corrompidos e falha na gravação.
+
 ### Erro "Cannot find module 'zeppos-app-utils'"
 
 O `@zeppos/zeus-cli` usa `module-alias` internamente para resolver seu

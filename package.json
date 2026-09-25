@@ -3,7 +3,14 @@
   "version": "1.0.0",
   "description": "Recomendacao adaptativa de intervalo de descanso no treinamento resistido com base em frequencia cardiaca (Zepp OS Mini Program).",
   "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
   "devDependencies": {
-    "@zeppos/zeus-cli": "^1.9.2"
+    "@vitest/coverage-v8": "^5.0.1",
+    "@zeppos/zeus-cli": "^1.9.2",
+    "vitest": "^5.0.1"
   }
 }
