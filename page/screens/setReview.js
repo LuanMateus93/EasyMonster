@@ -196,8 +196,7 @@ export default {
     this.persist()
 
     // O app-service so deve rodar com a pagina fechada (senao os dois
-    // avaliam a recuperacao em paralelo e o servico pode notificar o fim
-    // do descanso mesmo com o app aberto) - ele e iniciado no onDestroy().
+    // avaliam a recuperacao em paralelo) - ele e iniciado no onDestroy().
     this.startHrListener((hr) => this.onRestReading(hr))
     this.startTicker(() => this.tickRest())
     this.render()

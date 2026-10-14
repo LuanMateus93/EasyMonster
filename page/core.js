@@ -112,7 +112,7 @@ export default {
 
     // Descanso sem terminar e a pagina fechando (por qualquer motivo): so
     // agora o app-service assume, pra nao rodar em paralelo com a pagina
-    // aberta e notificar o fim do descanso com o app ainda em uso.
+    // aberta.
     if (this.session && this.session.phase === 'resting' && this.session.rest && !this.session.rest.finished) {
       this.startBackgroundService()
     }

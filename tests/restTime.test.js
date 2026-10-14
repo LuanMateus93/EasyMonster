@@ -10,9 +10,9 @@ import { criarTreino, calcularSerie, passarSegundos, tempoDeDescanso } from './h
 
 // APIs do relogio executadas neste teste:
 // - salvar a sessao a cada mudanca do descanso (utils/state.js)
-// - notificar e parar o servico quando o descanso termina (resting.js)
+// - parar o servico quando o descanso termina (resting.js)
 vi.mock('@zos/fs', () => ({ writeFileSync: () => {} }))
-vi.mock('@zos/notification', () => ({ notify: () => {} }))
+vi.mock('@zos/notification', () => ({}))
 vi.mock('@zos/app-service', () => ({ stop: () => {} }))
 
 beforeEach(() => {

@@ -24,8 +24,7 @@ O app conduz o usuário por um fluxo de série de treino:
    previsto, o descanso é estendido em incrementos, até um teto de 300s.
 
 Se o usuário sair do app durante o descanso, um **App Service** em segundo
-plano continua acompanhando a FC e dispara uma notificação do sistema
-quando o descanso é concluído. Ao reabrir o app, o estado é sempre
+plano continua acompanhando a FC. Ao reabrir o app, o estado é sempre
 reconstruído a partir do relógio de parede (não de um timer em memória),
 garantindo continuidade mesmo após o app ser destruído pelo sistema.
 

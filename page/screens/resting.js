@@ -5,7 +5,6 @@
 import { widget, align, text_style, prop } from '@zos/ui'
 import { start as startService, stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
-import { notify } from '@zos/notification'
 import { REST_SERVICE_FILE } from '../../utils/constants'
 import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
 import { EXERCISES } from '../../utils/constants'
@@ -15,7 +14,7 @@ export default {
   startBackgroundService() {
     try {
       requestPermission({
-        permissions: ['device:os.bg_service', 'device:os.notification'],
+        permissions: ['device:os.bg_service'],
         callback: () => {
           try {
             startService({
@@ -155,21 +154,6 @@ export default {
     if (step.done) {
       rest.finished = true
       rest.finishReason = step.reason
-      // rest-service.js tambem pode detectar o fim primeiro - a flag evita
-      // notificar 2x quando pagina e servico correm juntos por um instante.
-      if (!rest.notified) {
-        rest.notified = true
-        try {
-          notify({
-            title: 'EasyMonster',
-            content: 'Descanso concluido. Volte ao relogio para iniciar a proxima serie.',
-            vibrate: 1,
-            actions: [{ text: 'Abrir', file: 'page/index' }]
-          })
-        } catch (e) {
-          console.log('nao foi possivel notificar fim do descanso', e)
-        }
-      }
       this.persist()
       try {
         stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
