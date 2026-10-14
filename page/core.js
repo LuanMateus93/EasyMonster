@@ -110,10 +110,16 @@ export default {
       offKey({ callback: this.keyHandler })
     } catch (e) {}
 
-    // Descanso sem terminar e a pagina fechando (por qualquer motivo): so
-    // agora o app-service assume, pra nao rodar em paralelo com a pagina
-    // aberta.
-    if (this.session && this.session.phase === 'resting' && this.session.rest && !this.session.rest.finished) {
+    // Grava antes de iniciar o app-service: ele le a sessao do disco no
+    // onInit() e precisa ver o estado mais recente da pagina.
+    if (this.session) saveSession(this.session)
+
+    // Serie em andamento ou descanso sem terminar e a pagina fechando (por
+    // qualquer motivo): so agora o app-service assume, pra nao rodar em
+    // paralelo com a pagina aberta. Na serie ele so registra a FC
+    // (lastKnownHr), pra fcFim nao ficar com a leitura de antes de sair.
+    const s = this.session
+    if (s && (s.phase === 'set_active' || (s.phase === 'resting' && s.rest && !s.rest.finished))) {
       this.startBackgroundService()
     }
 
@@ -133,8 +139,6 @@ export default {
         console.log('nao foi possivel notificar treino em andamento', e)
       }
     }
-
-    if (this.session) saveSession(this.session)
   },
 
   // ---------- estado ----------
@@ -177,24 +181,33 @@ export default {
     // Zepp OS destruiu/reconstruiu a pagina no meio de uma fase, sem isso
     // a FC ao vivo voltaria a "--" e endSet() cairia no fallback errado
     // (fcRef, a FC de repouso do inicio do treino) em vez da ultima leitura real.
-    if (phase === 'capturing_ref' || phase === 'set_active') {
-      this.lastKnownHr = this.session.lastKnownHr || null
-    }
+    // Restaurado em qualquer fase: em set_ready/set_review/resting tambem e
+    // usado (fcStart da proxima serie em startSet()).
+    this.lastKnownHr = this.session.lastKnownHr || null
 
     if (phase === 'capturing_ref') {
+      // A FC de referencia sempre comeca em "--" e espera uma leitura nova
+      // do sensor - mesmo ao reabrir o app no meio da captura.
+      this.lastKnownHr = null
+      this.session.lastKnownHr = null
       this.startHrListener((hr) => this.onRefReading(hr))
     } else if (phase === 'set_active') {
+      this.stopBackgroundService()
       this.startHrListener((hr) => this.onSetReading(hr))
       this.startTicker(() => this.updateSetActiveTexts())
     } else if (phase === 'resting') {
-      // Libera o app-service (pode ter continuado sozinho em segundo
-      // plano) - a pagina volta a assumir o trabalho em primeiro plano.
-      try {
-        stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
-      } catch (e) {}
+      this.stopBackgroundService()
       this.startHrListener((hr) => this.onRestReading(hr))
       this.startTicker(() => this.tickRest())
     }
+  },
+
+  // Libera o app-service (pode ter continuado sozinho em segundo plano) - a
+  // pagina volta a assumir o trabalho em primeiro plano.
+  stopBackgroundService() {
+    try {
+      stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
+    } catch (e) {}
   },
 
   // ---------- sensores e timers ----------

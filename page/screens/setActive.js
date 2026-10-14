@@ -23,7 +23,9 @@ export default {
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
-      text: '0:00'
+      // Calculado ja no render (e nao '0:00' fixo) - ao reabrir o app no
+      // meio da serie, o cronometro nao "zera" ate o primeiro tick.
+      text: this.setElapsedText()
     })
     this.hrValueWidget = this.addWidget(widget.TEXT, {
       x: 0,
@@ -56,10 +58,15 @@ export default {
     }
   },
 
+  setElapsedText() {
+    const set = this.session.currentSet
+    if (!set) return '0:00'
+    return mmss(Math.floor((Date.now() - set.startedAt) / 1000))
+  },
+
   updateSetActiveTexts() {
     if (!this.timeWidget || !this.session.currentSet) return
-    const elapsed = Math.floor((Date.now() - this.session.currentSet.startedAt) / 1000)
-    this.timeWidget.setProperty(prop.TEXT, mmss(elapsed))
+    this.timeWidget.setProperty(prop.TEXT, this.setElapsedText())
   },
 
   endSet() {
