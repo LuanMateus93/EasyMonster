@@ -1,6 +1,6 @@
-// Tela de registro dos dados da serie: exercicio, carga, repeticoes, RPE.
-// Cada linha tem setas de ajuste rapido e, ao tocar no valor, abre o editor
-// grande (ver screens/fieldEditor.js) para o mesmo campo.
+// Tela de registro dos dados da serie: grupo, exercicio, carga, repeticoes,
+// RPE. Cada linha tem setas de ajuste rapido. Exceto no GRUPO, tocar no valor
+// abre o editor grande (ver screens/fieldEditor.js) para o mesmo campo.
 
 import { prop } from '@zos/ui'
 import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'

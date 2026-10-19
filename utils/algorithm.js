@@ -37,7 +37,7 @@ export function relativeLoad(load, oneRepMaxRef) {
   return clamp(load / oneRepMaxRef, 0, 1)
 }
 
-//Equação de RPE relativo
+// Equacao 3.4 - RPE normalizada (escala 0-10 para 0-1).
 export function relativeRpe(rpe) {
   return clamp(rpe, 0, 10) / 10
 }
@@ -64,7 +64,8 @@ export function recoveryPercent(fcFim, fcCurrent, fcRef) {
   return clamp(((fcFim - fcCurrent) / span) * 100, 0, 100)
 }
 
-// RNF06 - leitura de FC evidentemente incorreta ou instavel.
+// RNF06 - leitura de FC evidentemente incorreta. So confere a faixa plausivel
+// (HR_MIN_PLAUSIBLE a HR_MAX_PLAUSIBLE); nao detecta instabilidade entre leituras.
 export function isHeartRateReadingValid(hr) {
   return (
     typeof hr === 'number' &&

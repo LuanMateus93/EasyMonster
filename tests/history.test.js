@@ -20,7 +20,8 @@ vi.mock('@zos/fs', () => ({
   }
 }))
 
-// Importadas pela tela de descanso, mas nao executadas neste teste.
+// Importadas por page/core.js (e @zos/app-service tambem por resting.js), mas
+// nao executadas neste teste - o mock vazio so evita que o import falhe.
 vi.mock('@zos/notification', () => ({}))
 vi.mock('@zos/app-service', () => ({}))
 

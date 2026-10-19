@@ -23,8 +23,10 @@ O app conduz o usuário por um fluxo de série de treino:
    sendo observada; se a recuperação não atingir o limiar esperado no tempo
    previsto, o descanso é estendido em incrementos, até um teto de 300s.
 
-Se o usuário sair do app durante o descanso, um **App Service** em segundo
-plano continua acompanhando a FC. Ao reabrir o app, o estado é sempre
+Se o usuário sair do app durante a série ou o descanso, um **App Service** em
+segundo plano continua acompanhando a FC: na série, ele guarda a última
+leitura válida, usada como FC final; no descanso, também avalia a recuperação
+e encerra o descanso. Ao reabrir o app, o estado é sempre
 reconstruído a partir do relógio de parede (não de um timer em memória),
 garantindo continuidade mesmo após o app ser destruído pelo sistema.
 
@@ -53,8 +55,9 @@ npm run test:coverage  # gera relatório de cobertura (coverage/index.html)
 
 Os testes cobrem apenas a lógica de cálculo do app, não a interface. As APIs
 do Zepp OS (`@zos/*`) não existem fora do relógio, então cada arquivo de
-teste simula (`vi.mock`) apenas as funções que realmente executa — por
-exemplo, `@zos/fs` como arquivos em memória. As leituras de FC são
+teste simula (`vi.mock`) as funções que realmente executa — por exemplo,
+`@zos/fs` como arquivos em memória. Os demais módulos que o código do app
+importa são simulados vazios, só para o import funcionar. As leituras de FC são
 entregues direto às funções que o sensor chamaria (`onRestReading`), sem
 simular o sensor.
 

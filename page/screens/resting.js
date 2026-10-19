@@ -1,6 +1,8 @@
 // Tela de descanso: contagem regressiva adaptativa com base na recuperacao
-// da FC. Inicia o App Service, que mantem a logica rodando em segundo
-// plano se o usuario sair do app.
+// da FC. O App Service e iniciado pelo onDestroy() de core.js (via
+// startBackgroundService, definido aqui) quando o app fecha durante a serie
+// ou com o descanso ainda em andamento. Esta tela para o servico quando o
+// descanso termina ou ao seguir para a proxima serie.
 
 import { widget, align, text_style, prop } from '@zos/ui'
 import { start as startService, stop as stopService } from '@zos/app-service'

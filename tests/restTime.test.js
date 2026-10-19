@@ -12,6 +12,8 @@ import { criarTreino, calcularSerie, passarSegundos, tempoDeDescanso } from './h
 // - salvar a sessao a cada mudanca do descanso (utils/state.js)
 // - parar o servico quando o descanso termina (resting.js)
 vi.mock('@zos/fs', () => ({ writeFileSync: () => {} }))
+// Importada por page/core.js, mas nao executada neste teste - o mock vazio so
+// evita que o import falhe.
 vi.mock('@zos/notification', () => ({}))
 vi.mock('@zos/app-service', () => ({ stop: () => {} }))
 
