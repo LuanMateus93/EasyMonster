@@ -98,8 +98,8 @@ export default {
     })
   },
 
-  addButton(text, y, onClick, { danger = false, height = 72, width, normalColor, pressColor } = {}) {
-    const w = this.safeRowWidth(y, height, width || this.w - 60)
+  addButton(text, y, onClick, { height = 72, normalColor, pressColor } = {}) {
+    const w = this.safeRowWidth(y, height, this.w - 60)
     const x = this.centerX(w)
     const btn = this.addWidget(widget.BUTTON, {
       x,
@@ -107,8 +107,8 @@ export default {
       w,
       h: height,
       radius: 20,
-      normal_color: normalColor != null ? normalColor : (danger ? COLOR.danger : COLOR.primary),
-      press_color: pressColor != null ? pressColor : (danger ? COLOR.dangerPress : COLOR.primaryPress),
+      normal_color: normalColor != null ? normalColor : COLOR.primary,
+      press_color: pressColor != null ? pressColor : COLOR.primaryPress,
       text_size: 30,
       text,
       click_func: onClick
@@ -138,12 +138,46 @@ export default {
         radius: 16,
         normal_color: b.normalColor != null ? b.normalColor : (b.danger ? COLOR.danger : COLOR.primary),
         press_color: b.pressColor != null ? b.pressColor : (b.danger ? COLOR.dangerPress : COLOR.primaryPress),
-        text_size: b.textSize || 18,
+        text_size: b.textSize,
         text: b.text,
         click_func: b.onClick
       })
       btn.geom = { x, y, w: btnW, h: height }
       return btn
+    })
+  },
+
+  // Uma linha com dois botoes ("-passo" / "+passo") lado a lado.
+  addStepButtonsRow(y, prevLabel, nextLabel, onPrev, onNext) {
+    const rowW = this.safeRowWidth(y, 52, this.w - 60)
+    const x = this.centerX(rowW)
+    const gap = 14
+    const halfW = Math.floor((rowW - gap) / 2)
+
+    this.addWidget(widget.BUTTON, {
+      x,
+      y,
+      w: halfW,
+      h: 52,
+      radius: 16,
+      normal_color: COLOR.neutral,
+      press_color: COLOR.neutralPress,
+      text: prevLabel,
+      text_size: 22,
+      click_func: onPrev
+    })
+
+    this.addWidget(widget.BUTTON, {
+      x: x + rowW - halfW,
+      y,
+      w: halfW,
+      h: 52,
+      radius: 16,
+      normal_color: COLOR.neutral,
+      press_color: COLOR.neutralPress,
+      text: nextLabel,
+      text_size: 22,
+      click_func: onNext
     })
   },
 

@@ -1,40 +1,15 @@
 // Tela de descanso: contagem regressiva adaptativa com base na recuperacao
 // da FC. O App Service e iniciado pelo onDestroy() de core.js (via
-// startBackgroundService, definido aqui) quando o app fecha durante a serie
-// ou com o descanso ainda em andamento. Esta tela para o servico quando o
-// descanso termina ou ao seguir para a proxima serie.
+// startBackgroundService, tambem em core.js) quando o app fecha durante a
+// serie ou com o descanso ainda em andamento. Esta tela para o servico quando
+// o descanso termina ou ao seguir para a proxima serie.
 
 import { widget, align, text_style, prop } from '@zos/ui'
-import { start as startService, stop as stopService } from '@zos/app-service'
-import { requestPermission } from '@zos/app'
-import { REST_SERVICE_FILE } from '../../utils/constants'
-import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
 import { EXERCISES } from '../../utils/constants'
+import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
 import { COLOR, mmss } from '../theme'
 
 export default {
-  startBackgroundService() {
-    try {
-      requestPermission({
-        permissions: ['device:os.bg_service'],
-        callback: () => {
-          try {
-            startService({
-              file: REST_SERVICE_FILE,
-              complete_func: (result) => {
-                console.log('rest-service start', JSON.stringify(result))
-              }
-            })
-          } catch (e) {
-            console.log('nao foi possivel iniciar o servico em segundo plano', e)
-          }
-        }
-      })
-    } catch (e) {
-      console.log('permissao de segundo plano indisponivel', e)
-    }
-  },
-
   renderResting() {
     const set = this.session.currentSet
     const exercise = EXERCISES[set.exerciseIndex]
@@ -145,8 +120,6 @@ export default {
 
   evaluateRest() {
     const rest = this.session.rest
-    if (!rest || rest.finished) return
-
     const elapsedSeconds = Math.floor((Date.now() - rest.startedAt) / 1000)
     const checkpoint = rest.tBase + rest.incrementsApplied
     const recoveryReading = rest.lastHrAt ? rest.lastRecoveryPercent : null
@@ -157,9 +130,7 @@ export default {
       rest.finished = true
       rest.finishReason = step.reason
       this.persist()
-      try {
-        stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
-      } catch (e) {}
+      this.stopBackgroundService()
     } else if (step.increment) {
       rest.incrementsApplied += step.increment
       this.persist()
@@ -186,18 +157,14 @@ export default {
   startNextSet() {
     this.session.setNumber += 1
     this.session.rest = null
-    try {
-      stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
-    } catch (e) {}
+    this.stopBackgroundService()
     this.startSet()
   },
 
   nextSet() {
     this.stopHrListener()
     this.stopTicker()
-    try {
-      stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
-    } catch (e) {}
+    this.stopBackgroundService()
 
     this.session.setNumber += 1
     this.session.rest = null

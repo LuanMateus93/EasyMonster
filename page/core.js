@@ -6,7 +6,7 @@
 import { HeartRate } from '@zos/sensor'
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
 import { setPageBrightTime, pauseDropWristScreenOff, pausePalmScreenOff } from '@zos/display'
-import { stop as stopService } from '@zos/app-service'
+import { start as startService, stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
 import { notify } from '@zos/notification'
 import { onKey, offKey, KEY_HOME, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS } from '@zos/interaction'
@@ -111,8 +111,10 @@ export default {
     } catch (e) {}
 
     // Grava antes de iniciar o app-service: ele le a sessao do disco no
-    // onInit() e precisa ver o estado mais recente da pagina.
-    if (this.session) saveSession(this.session)
+    // onInit() e precisa ver o estado mais recente da pagina. Em idle nao
+    // grava: o session.json so existe com treino em andamento (resetToIdle
+    // o apaga ao finalizar/cancelar).
+    if (this.session && this.session.phase !== 'idle') saveSession(this.session)
 
     // Serie em andamento ou descanso sem terminar e a pagina fechando (por
     // qualquer motivo): so agora o app-service assume, pra nao rodar em
@@ -201,6 +203,30 @@ export default {
       this.stopBackgroundService()
       this.startHrListener((hr) => this.onRestReading(hr))
       this.startTicker(() => this.tickRest())
+    }
+  },
+
+  // Inicia o app-service, que assume a FC com a pagina fechada (chamado so
+  // pelo onDestroy()).
+  startBackgroundService() {
+    try {
+      requestPermission({
+        permissions: ['device:os.bg_service'],
+        callback: () => {
+          try {
+            startService({
+              file: REST_SERVICE_FILE,
+              complete_func: (result) => {
+                console.log('rest-service start', JSON.stringify(result))
+              }
+            })
+          } catch (e) {
+            console.log('nao foi possivel iniciar o servico em segundo plano', e)
+          }
+        }
+      })
+    } catch (e) {
+      console.log('permissao de segundo plano indisponivel', e)
     }
   },
 
@@ -302,9 +328,7 @@ export default {
   resetToIdle() {
     this.stopHrListener()
     this.stopTicker()
-    try {
-      stopService({ file: REST_SERVICE_FILE, complete_func: () => {} })
-    } catch (e) {}
+    this.stopBackgroundService()
 
     clearSession()
     this.session = this.createInitialSession()
@@ -317,7 +341,7 @@ export default {
   // dentro. Sem series concluidas (finalizou antes de calcular a primeira),
   // nao ha nada pra registrar.
   completeWorkout() {
-    if (this.session && this.session.completedSets && this.session.completedSets.length > 0) {
+    if (this.session.completedSets.length > 0) {
       appendWorkoutRecord({
         startedAt: this.session.startedAt,
         age: this.session.age,

@@ -2,12 +2,6 @@
 
 export const SESSION_FILE = 'session.json'
 
-// Grupos musculares, na ordem em que aparecem em EXERCISES.
-export const EXERCISE_GROUPS = [
-  'Peito', 'Triceps', 'Biceps', 'Ombro', 'Trapezio',
-  'Costas', 'Antebraco', 'Abdomen', 'Pernas', 'Panturrilha', 'Gluteos'
-]
-
 // Lista de exercicios pre-cadastrados, agrupados por musculo (Figura 1: "exercicio (pre-cadastrados)")
 export const EXERCISES = [
   // Peito
@@ -113,6 +107,9 @@ export const EXERCISES = [
   { name: 'Passada', group: 'Gluteos' }
 ]
 
+// Grupos musculares, derivados de EXERCISES na ordem em que aparecem.
+export const EXERCISE_GROUPS = [...new Set(EXERCISES.map((e) => e.group))]
+
 // Equacao 3.5 - pesos do Indice de Exigencia da Serie (IES).
 export const IES_WEIGHTS = {
   fc: 0.5,
@@ -120,7 +117,7 @@ export const IES_WEIGHTS = {
   rpe: 0.2
 }
 
-// Quadro 2 - faixas iniciais do IES e tempo-base de descanso.
+// Tabela 2 - faixas iniciais do IES e tempo-base de descanso.
 export const IES_RANGES = [
   { max: 0.45, tBase: 60 },
   { max: 0.65, tBase: 90 },

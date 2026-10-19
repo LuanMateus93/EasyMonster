@@ -72,7 +72,6 @@ export default {
   endSet() {
     this.session.currentSet.fcFim = this.lastKnownHr || this.session.fcRef
     this.session.phase = 'set_review'
-    this.editingField = null
     this.persist()
     this.stopHrListener()
     this.stopTicker()

@@ -61,40 +61,6 @@ export default {
     this.render()
   },
 
-  // Uma linha com dois botoes ("-passo" / "+passo") lado a lado.
-  addStepButtonsRow(y, prevLabel, nextLabel, onPrev, onNext) {
-    const rowW = this.safeRowWidth(y, 52, this.w - 60)
-    const x = this.centerX(rowW)
-    const gap = 14
-    const halfW = Math.floor((rowW - gap) / 2)
-
-    this.addWidget(widget.BUTTON, {
-      x,
-      y,
-      w: halfW,
-      h: 52,
-      radius: 16,
-      normal_color: COLOR.neutral,
-      press_color: COLOR.neutralPress,
-      text: prevLabel,
-      text_size: 22,
-      click_func: onPrev
-    })
-
-    this.addWidget(widget.BUTTON, {
-      x: x + rowW - halfW,
-      y,
-      w: halfW,
-      h: 52,
-      radius: 16,
-      normal_color: COLOR.neutral,
-      press_color: COLOR.neutralPress,
-      text: nextLabel,
-      text_size: 22,
-      click_func: onNext
-    })
-  },
-
   renderFieldEditor() {
     const meta = this.fieldEditorMeta(this.editingField)
 
