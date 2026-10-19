@@ -164,8 +164,10 @@ export default {
     return typeof this.profile.age === 'number' && this.profile.age > 0
   },
 
+  // Rele o perfil do disco antes de salvar: getDeviceId() (utils/state.js)
+  // pode ter gravado o deviceId depois do build(), e this.profile nao tem ele.
   setAge(age) {
-    this.profile.age = age
+    this.profile = { ...(loadProfile() || {}), age }
     saveProfile(this.profile)
   },
 
