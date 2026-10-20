@@ -130,7 +130,7 @@ export const RECOVERY_THRESHOLD_PERCENT = 50
 export const REST_INCREMENT_SECONDS = 30
 export const REST_MAX_SECONDS = 300
 
-// RNF06 - faixa de leitura de FC considerada fisiologicamente plausivel. Fora dessa faixa a leitura e tratada como inconsistente (nao usada no calculo, aciona a regra de contingencia de +30s).
+// RNF06 - faixa de leitura de FC considerada fisiologicamente plausivel. Fora dessa faixa a leitura e tratada como inconsistente (nao usada no calculo; no descanso, se for a leitura da checagem, aciona a regra de contingencia de +30s).
 export const HR_MIN_PLAUSIBLE = 30
 export const HR_MAX_PLAUSIBLE = 250
 

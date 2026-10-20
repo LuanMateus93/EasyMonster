@@ -14,6 +14,7 @@ import { scrollTo } from '@zos/page'
 
 import { loadSession, saveSession, clearSession, loadProfile, saveProfile, appendWorkoutRecord } from '../utils/state'
 import { REST_SERVICE_FILE } from '../utils/constants'
+import { isTrackedPhase } from '../utils/algorithm'
 
 // A tela apagar (timeout, pulso pra baixo, cobrir com a palma) congela a
 // execucao ate acender de novo (em alguns devices pode ate destruir a
@@ -120,10 +121,7 @@ export default {
     // qualquer motivo): so agora o app-service assume, pra nao rodar em
     // paralelo com a pagina aberta. Na serie ele so registra a FC
     // (lastKnownHr), pra fcFim nao ficar com a leitura de antes de sair.
-    const s = this.session
-    if (s && (s.phase === 'set_active' || (s.phase === 'resting' && s.rest && !s.rest.finished))) {
-      this.startBackgroundService()
-    }
+    if (isTrackedPhase(this.session)) this.startBackgroundService()
 
     // Avisa que o treino segue em andamento so quando o fechamento foi uma
     // acao explicita do usuario (HOME/BACK) - qualquer outro motivo de

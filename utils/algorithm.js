@@ -108,3 +108,46 @@ export function evaluateRecoveryStep({ elapsedSeconds, tBase, recoveryReading })
 
   return { done: false, reason: 'recuperacao-insuficiente', increment: REST_INCREMENT_SECONDS }
 }
+
+// Regra do descanso (secao 3.6.4), a mesma para a tela de descanso
+// (page/screens/resting.js) e para o App Service (app-service/rest-service.js),
+// com o app aberto ou fechado.
+
+// Fases em que o App Service acompanha a FC com o app fechado: serie em
+// andamento ou descanso ainda nao encerrado.
+export function isTrackedPhase(session) {
+  return !!session && (session.phase === 'set_active' ||
+    (session.phase === 'resting' && !!session.rest && !session.rest.finished))
+}
+
+// Guarda a leitura de FC mais recente do descanso. Valida: atualiza a FC
+// exibida e o Rec_FC(t). Inadequada (fora de 30-250 bpm): nao entra no
+// calculo e fica sem Rec_FC(t) (null) ate a proxima leitura valida.
+export function recordRestReading(session, hr) {
+  const rest = session.rest
+  if (isHeartRateReadingValid(hr)) {
+    rest.lastHr = hr
+    rest.lastRecoveryPercent = recoveryPercent(session.currentSet.fcFim, hr, session.fcRef)
+  } else {
+    rest.lastRecoveryPercent = null
+  }
+}
+
+// Checagem do descanso no instante `now`, com a leitura mais recente: sem
+// Rec_FC(t) na checagem (leitura inadequada ou nenhuma leitura), aplica a
+// regra de contingencia de +30s. Atualiza session.rest e devolve o passo.
+export function advanceRest(session, now) {
+  const rest = session.rest
+  const step = evaluateRecoveryStep({
+    elapsedSeconds: Math.floor((now - rest.startedAt) / 1000),
+    tBase: rest.tBase + rest.incrementsApplied,
+    recoveryReading: rest.lastRecoveryPercent
+  })
+  if (step.done) {
+    rest.finished = true
+    rest.finishReason = step.reason
+  } else if (step.increment) {
+    rest.incrementsApplied += step.increment
+  }
+  return step
+}

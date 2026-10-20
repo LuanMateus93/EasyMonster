@@ -6,7 +6,7 @@
 
 import { widget, align, text_style, prop } from '@zos/ui'
 import { EXERCISES } from '../../utils/constants'
-import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../../utils/algorithm'
+import { recordRestReading, advanceRest } from '../../utils/algorithm'
 import { COLOR, mmss } from '../theme'
 
 export default {
@@ -94,19 +94,18 @@ export default {
     return rest.lastHr ? `FC ${rest.lastHr} bpm` : 'FC --'
   },
 
+  // "--" enquanto a leitura mais recente for inadequada (ou nao houver
+  // nenhuma): sem Rec_FC(t), a proxima checagem soma 30s.
   restRecoveryText() {
-    const rest = this.session.rest
-    return `Recuperacao ${Math.round(rest.lastRecoveryPercent || 0)}%`
+    const percent = this.session.rest.lastRecoveryPercent
+    return percent == null ? 'Recuperacao --' : `Recuperacao ${Math.round(percent)}%`
   },
 
   onRestReading(hr) {
     const rest = this.session.rest
     if (!rest || rest.finished) return
-    if (!isHeartRateReadingValid(hr)) return
 
-    rest.lastHr = hr
-    rest.lastHrAt = Date.now()
-    rest.lastRecoveryPercent = recoveryPercent(this.session.currentSet.fcFim, hr, this.session.fcRef)
+    recordRestReading(this.session, hr)
     this.persist()
     this.evaluateRest()
     this.refreshRestView()
@@ -119,20 +118,12 @@ export default {
   },
 
   evaluateRest() {
-    const rest = this.session.rest
-    const elapsedSeconds = Math.floor((Date.now() - rest.startedAt) / 1000)
-    const checkpoint = rest.tBase + rest.incrementsApplied
-    const recoveryReading = rest.lastHrAt ? rest.lastRecoveryPercent : null
-
-    const step = evaluateRecoveryStep({ elapsedSeconds, tBase: checkpoint, recoveryReading })
+    const step = advanceRest(this.session, Date.now())
 
     if (step.done) {
-      rest.finished = true
-      rest.finishReason = step.reason
       this.persist()
       this.stopBackgroundService()
     } else if (step.increment) {
-      rest.incrementsApplied += step.increment
       this.persist()
     }
   },

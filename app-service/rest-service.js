@@ -7,7 +7,7 @@
 import { HeartRate } from '@zos/sensor'
 import { exit } from '@zos/app-service'
 import { loadSession, saveSession } from '../utils/state'
-import { recoveryPercent, evaluateRecoveryStep, isHeartRateReadingValid } from '../utils/algorithm'
+import { isHeartRateReadingValid, isTrackedPhase, recordRestReading, advanceRest } from '../utils/algorithm'
 
 let heartRateSensor = null
 let onChangeHandler = null
@@ -29,21 +29,6 @@ function stopAndExit() {
   exit()
 }
 
-function isActiveRest(session) {
-  return session.phase === 'resting' && session.rest && !session.rest.finished
-}
-
-function isTrackedPhase(session) {
-  return !!session && (session.phase === 'set_active' || isActiveRest(session))
-}
-
-function finishRest(session, reason) {
-  session.rest.finished = true
-  session.rest.finishReason = reason
-  saveSession(session)
-  stopAndExit()
-}
-
 // Serie em andamento: so guarda a leitura - quem decide o fim da serie e o
 // usuario ("Finalizar Serie", setActive.js), que usa lastKnownHr como fcFim.
 function onSetReading(session, hr) {
@@ -52,34 +37,12 @@ function onSetReading(session, hr) {
   saveSession(session)
 }
 
+// Descanso: mesma regra da tela (utils/algorithm.js), checada a cada leitura.
 function onRestReading(session, hr) {
-  const elapsedSeconds = Math.floor((Date.now() - session.rest.startedAt) / 1000)
-  const checkpoint = session.rest.tBase + session.rest.incrementsApplied
-
-  let recoveryReading = null
-  if (isHeartRateReadingValid(hr)) {
-    session.rest.lastHr = hr
-    session.rest.lastHrAt = Date.now()
-    recoveryReading = recoveryPercent(session.currentSet.fcFim, hr, session.fcRef)
-    session.rest.lastRecoveryPercent = recoveryReading
-  }
-
-  const step = evaluateRecoveryStep({
-    elapsedSeconds,
-    tBase: checkpoint,
-    recoveryReading
-  })
-
-  if (step.done) {
-    finishRest(session, step.reason)
-    return
-  }
-
-  if (step.increment) {
-    session.rest.incrementsApplied += step.increment
-  }
-
+  recordRestReading(session, hr)
+  const step = advanceRest(session, Date.now())
   saveSession(session)
+  if (step.done) stopAndExit()
 }
 
 AppService({

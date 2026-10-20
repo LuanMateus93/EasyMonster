@@ -63,14 +63,53 @@ describe('Ajuste do descanso conforme a recuperacao da FC', () => {
     expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(50)
   })
 
-  it('ignora leituras de FC implausiveis', () => {
+  it('leitura de FC implausivel nao entra no calculo: fica sem percentual ate a proxima valida', () => {
     const treino = iniciarDescanso()
     treino.onRestReading(130)
     treino.onRestReading(0)
-    treino.onRestReading(300)
-
     expect(treino.session.rest.lastHr).toBe(130)
-    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(25)
+    expect(treino.session.rest.lastRecoveryPercent).toBeNull()
+
+    treino.onRestReading(300)
+    expect(treino.session.rest.lastRecoveryPercent).toBeNull()
+
+    treino.onRestReading(110)
+    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(50)
+  })
+
+  // Secao 3.6.4: "Se a leitura da FC for inadequada, o sistema nao utiliza
+  // Rec_FC(t) e acrescenta 30s" - mesmo que uma leitura anterior ja passasse de 50%.
+  it('leitura inadequada na checagem: o descanso e estendido em 30s', () => {
+    const treino = iniciarDescanso()
+    passarSegundos(30)
+    treino.onRestReading(102) // 60%
+    passarSegundos(89)
+    treino.onRestReading(0) // inadequada, logo antes da checagem dos 120s
+    passarSegundos(1)
+    expect(treino.session.rest.finished).toBe(false)
+    expect(treino.session.rest.incrementsApplied).toBe(30)
+
+    passarSegundos(20)
+    treino.onRestReading(100) // 62,5%
+    passarSegundos(10)
+    expect(treino.session.rest.finished).toBe(true)
+    expect(treino.session.rest.finishReason).toBe('recuperacao-atingida')
+    expect(tempoDeDescanso(treino)).toBe(150)
+  })
+
+  it('sem nenhuma leitura de FC: o descanso e estendido em 30s a cada checagem ate 300s', () => {
+    const treino = iniciarDescanso()
+    passarSegundos(120)
+    expect(treino.session.rest.finished).toBe(false)
+    expect(treino.session.rest.incrementsApplied).toBe(30)
+
+    passarSegundos(179)
+    expect(treino.session.rest.finished).toBe(false)
+
+    passarSegundos(1)
+    expect(treino.session.rest.finished).toBe(true)
+    expect(treino.session.rest.finishReason).toBe('teto-300s')
+    expect(tempoDeDescanso(treino)).toBe(300)
   })
 
   it('FC recuperada: o descanso termina exatamente no tempo-base', () => {

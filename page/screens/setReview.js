@@ -187,8 +187,7 @@ export default {
       startedAt: Date.now(),
       incrementsApplied: 0,
       lastHr: set.fcFim,
-      lastHrAt: Date.now(),
-      lastRecoveryPercent: 0,
+      lastRecoveryPercent: null,
       finished: false,
       finishReason: null
     }

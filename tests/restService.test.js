@@ -1,0 +1,144 @@
+// Testes do App Service (app-service/rest-service.js), que acompanha o
+// descanso com o app fechado. Ele deve decidir igual a tela de descanso
+// (restTime.test.js), com a mesma regra da secao 3.6.4.
+//
+// O servico nao tem timers: ele so checa o descanso quando o sensor entrega
+// uma leitura nova. Aqui o sensor e simulado e cada leitura e entregue no
+// segundo desejado do descanso.
+
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
+import { SESSION_FILE } from '../utils/constants'
+
+// APIs do relogio executadas neste teste: arquivos (@zos/fs) em memoria, o
+// sensor de FC (@zos/sensor) e o encerramento do servico (@zos/app-service).
+const relogio = vi.hoisted(() => ({ arquivos: new Map(), fc: null, aoMudarFc: null, encerrado: false }))
+vi.mock('@zos/fs', () => ({
+  readFileSync: ({ path }) => relogio.arquivos.get(path),
+  writeFileSync: ({ path, data }) => {
+    relogio.arquivos.set(path, data)
+  },
+  rmSync: ({ path }) => {
+    relogio.arquivos.delete(path)
+  }
+}))
+vi.mock('@zos/sensor', () => ({
+  HeartRate: class {
+    getCurrent() {
+      return relogio.fc
+    }
+    onCurrentChange(callback) {
+      relogio.aoMudarFc = callback
+    }
+    offCurrentChange() {
+      relogio.aoMudarFc = null
+    }
+  }
+}))
+vi.mock('@zos/app-service', () => ({
+  exit: () => {
+    relogio.encerrado = true
+  }
+}))
+
+// O arquivo do servico chama AppService({...}) ao ser importado.
+let servico
+beforeAll(async () => {
+  globalThis.AppService = (definicao) => {
+    servico = definicao
+  }
+  await import('../app-service/rest-service')
+})
+
+const INICIO = new Date(2026, 8, 23, 18, 0, 0).getTime()
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(INICIO)
+  relogio.arquivos.clear()
+  relogio.fc = null
+  relogio.aoMudarFc = null
+  relogio.encerrado = false
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+// Mesmo descanso dos testes da tela: FC de referencia 70, FC final 150 e
+// tempo-base de 120s. 50% de recuperacao corresponde a FC 110.
+function fecharAppNoDescanso() {
+  relogio.arquivos.set(SESSION_FILE, JSON.stringify({
+    phase: 'resting',
+    fcRef: 70,
+    currentSet: { fcFim: 150 },
+    rest: {
+      tBase: 120,
+      startedAt: INICIO,
+      incrementsApplied: 0,
+      lastHr: 150,
+      lastRecoveryPercent: null,
+      finished: false,
+      finishReason: null
+    }
+  }))
+  servico.onInit()
+}
+
+function leituraAos(segundos, fc) {
+  vi.setSystemTime(INICIO + segundos * 1000)
+  relogio.fc = fc
+  relogio.aoMudarFc()
+}
+
+function descansoGravado() {
+  return JSON.parse(relogio.arquivos.get(SESSION_FILE)).rest
+}
+
+describe('Descanso com o app fechado (App Service)', () => {
+  it('FC recuperada na checagem: o descanso termina no tempo-base', () => {
+    fecharAppNoDescanso()
+    leituraAos(60, 105)
+    expect(descansoGravado().finished).toBe(false)
+
+    leituraAos(120, 104) // 57,5%
+    expect(descansoGravado().finished).toBe(true)
+    expect(descansoGravado().finishReason).toBe('recuperacao-atingida')
+    expect(relogio.encerrado).toBe(true)
+  })
+
+  it('leitura inadequada na checagem: o descanso e estendido em 30s, igual a tela', () => {
+    fecharAppNoDescanso()
+    leituraAos(30, 102) // 60%
+    leituraAos(120, 0) // inadequada na checagem
+    expect(descansoGravado().finished).toBe(false)
+    expect(descansoGravado().incrementsApplied).toBe(30)
+    expect(descansoGravado().lastHr).toBe(102)
+
+    leituraAos(150, 100) // 62,5%
+    expect(descansoGravado().finished).toBe(true)
+    expect(descansoGravado().finishReason).toBe('recuperacao-atingida')
+    expect(relogio.encerrado).toBe(true)
+  })
+
+  it('leitura valida depois da inadequada volta a valer na checagem', () => {
+    fecharAppNoDescanso()
+    leituraAos(30, 0)
+    expect(descansoGravado().lastRecoveryPercent).toBeNull()
+
+    leituraAos(120, 104) // 57,5%
+    expect(descansoGravado().finished).toBe(true)
+    expect(descansoGravado().finishReason).toBe('recuperacao-atingida')
+  })
+
+  it('FC que nunca se recupera: o descanso termina no teto de 300s', () => {
+    fecharAppNoDescanso()
+    leituraAos(120, 145)
+    leituraAos(150, 146)
+    leituraAos(299, 145)
+    expect(descansoGravado().finished).toBe(false)
+
+    leituraAos(300, 146)
+    expect(descansoGravado().finished).toBe(true)
+    expect(descansoGravado().finishReason).toBe('teto-300s')
+  })
+})
