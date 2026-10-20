@@ -90,8 +90,12 @@ function leituraAos(segundos, fc) {
   relogio.aoMudarFc()
 }
 
+function sessaoGravada() {
+  return JSON.parse(relogio.arquivos.get(SESSION_FILE))
+}
+
 function descansoGravado() {
-  return JSON.parse(relogio.arquivos.get(SESSION_FILE)).rest
+  return sessaoGravada().rest
 }
 
 describe('Descanso com o app fechado (App Service)', () => {
@@ -140,5 +144,12 @@ describe('Descanso com o app fechado (App Service)', () => {
     leituraAos(300, 146)
     expect(descansoGravado().finished).toBe(true)
     expect(descansoGravado().finishReason).toBe('teto-300s')
+  })
+
+  it('guarda a ultima FC valida do descanso para a proxima serie', () => {
+    fecharAppNoDescanso()
+    leituraAos(30, 120)
+    leituraAos(60, 0) // inadequada
+    expect(sessaoGravada().lastKnownHr).toBe(120)
   })
 })

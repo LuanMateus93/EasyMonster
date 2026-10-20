@@ -24,9 +24,14 @@ O app conduz o usuário por um fluxo de série de treino:
    previsto, ou se a leitura da FC estiver inadequada na hora da checagem, o
    descanso é estendido em incrementos, até um teto de 300s.
 
+Com o app aberto, o sensor de FC fica ligado da captura da FC de referência até
+o fim do treino. Desligar e religar o sensor a cada tela fazia ele medir do
+zero, e a FC ficava parada no início de cada série e de cada descanso.
+
 Se o usuário sair do app durante a série ou o descanso, um **App Service** em
-segundo plano continua acompanhando a FC: na série, ele guarda a última
-leitura válida, usada como FC final; no descanso, também avalia a recuperação
+segundo plano continua acompanhando a FC: na série e no descanso, ele guarda
+a última leitura válida, usada como FC final (sem leitura válida na série,
+vale a última do descanso anterior); no descanso, também avalia a recuperação
 e encerra o descanso, com a mesma regra da tela (`utils/algorithm.js`). Ao reabrir
 o app, o estado é sempre
 reconstruído a partir do relógio de parede (não de um timer em memória),
@@ -60,18 +65,20 @@ do Zepp OS (`@zos/*`) não existem fora do relógio, então cada arquivo de
 teste simula (`vi.mock`) as funções que realmente executa — por exemplo,
 `@zos/fs` como arquivos em memória. Os demais módulos que o código do app
 importa são simulados vazios, só para o import funcionar. Nos testes da tela,
-as leituras de FC são entregues direto às funções que o sensor chamaria
-(`onRestReading`), sem simular o sensor; no teste do App Service, o sensor é
-simulado.
+as leituras de FC em geral são entregues direto às funções que o sensor
+chamaria (`onRestReading`, `onSetReading`); os testes do sensor ligado o
+treino inteiro e o do App Service usam um sensor simulado.
 
 - `tests/algorithm.test.js` — equações do algoritmo (FCmax, FC relativa,
   1RM, carga relativa, RPE, IES, tempo-base, recuperação), parâmetros do
   IES, validação da leitura de FC e regra de monitoramento do descanso.
 - `tests/restTime.test.js` — tempo de descanso gerado pelo app após a
   série e seu ajuste pela recuperação da FC (término no tempo-base,
-  extensão de 30s, leitura inadequada na checagem e teto de 300s).
+  extensão de 30s, leitura inadequada na checagem e teto de 300s), a FC do
+  descanso levada para a próxima série e o sensor de FC ligado o treino
+  inteiro.
 - `tests/restService.test.js` — o mesmo ajuste do descanso feito pelo App
-  Service com o app fechado.
+  Service com o app fechado, que também guarda a última FC válida.
 - `tests/history.test.js` — valores gravados de cada série e registro do
   treino finalizado no histórico.
 - `tests/state.test.js` — persistência do perfil (idade) e da sessão em

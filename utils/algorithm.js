@@ -121,11 +121,14 @@ export function isTrackedPhase(session) {
 }
 
 // Guarda a leitura de FC mais recente do descanso. Valida: atualiza a FC
-// exibida e o Rec_FC(t). Inadequada (fora de 30-250 bpm): nao entra no
-// calculo e fica sem Rec_FC(t) (null) ate a proxima leitura valida.
+// exibida, o Rec_FC(t) e a ultima FC valida (lastKnownHr), com que a proxima
+// serie abre e que vira FC_fim se nenhuma leitura valida chegar nela.
+// Inadequada (fora de 30-250 bpm): nao entra no calculo e fica sem Rec_FC(t)
+// (null) ate a proxima leitura valida.
 export function recordRestReading(session, hr) {
   const rest = session.rest
   if (isHeartRateReadingValid(hr)) {
+    session.lastKnownHr = hr
     rest.lastHr = hr
     rest.lastRecoveryPercent = recoveryPercent(session.currentSet.fcFim, hr, session.fcRef)
   } else {

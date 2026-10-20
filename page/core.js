@@ -14,14 +14,15 @@ import { scrollTo } from '@zos/page'
 
 import { loadSession, saveSession, clearSession, loadProfile, saveProfile, appendWorkoutRecord } from '../utils/state'
 import { REST_SERVICE_FILE } from '../utils/constants'
-import { isTrackedPhase } from '../utils/algorithm'
+import { isHeartRateReadingValid, isTrackedPhase } from '../utils/algorithm'
 
 // A tela apagar (timeout, pulso pra baixo, cobrir com a palma) congela a
 // execucao ate acender de novo (em alguns devices pode ate destruir a
 // pagina) - o callback de FC (onCurrentChange) para de disparar nesse
-// intervalo. Enquanto a FC ao vivo importa (capturing_ref/set_active/
-// resting), mantemos a tela acesa pra sensor e app continuarem rodando.
-// 30min cobre qualquer serie/descanso real e e renovado a cada startHrListener().
+// intervalo. Durante o treino o sensor de FC fica ligado (startHrListener),
+// entao mantemos a tela acesa pra sensor e app continuarem rodando.
+// 30min cobre qualquer serie/descanso real e e renovado a cada startHrListener()
+// (inicio da captura, de cada serie e de cada descanso, e ao reabrir o app).
 const SCREEN_AWAKE_MS = 30 * 60 * 1000
 
 export default {
@@ -183,8 +184,8 @@ export default {
     // Zepp OS destruiu/reconstruiu a pagina no meio de uma fase, sem isso
     // a FC ao vivo voltaria a "--" e endSet() cairia no fallback errado
     // (fcRef, a FC de repouso do inicio do treino) em vez da ultima leitura real.
-    // Restaurado em qualquer fase: em set_ready/set_review/resting tambem e
-    // usado (fcStart da proxima serie em startSet()).
+    // Restaurado em qualquer fase: ele segue as leituras validas de todas as
+    // telas do treino (onHrReading), e a proxima serie (startSet()) abre com ele.
     this.lastKnownHr = this.session.lastKnownHr || null
 
     if (phase === 'capturing_ref') {
@@ -192,16 +193,14 @@ export default {
       // do sensor - mesmo ao reabrir o app no meio da captura.
       this.lastKnownHr = null
       this.session.lastKnownHr = null
-      this.startHrListener((hr) => this.onRefReading(hr))
     } else if (phase === 'set_active') {
       this.stopBackgroundService()
-      this.startHrListener((hr) => this.onSetReading(hr))
       this.startTicker(() => this.updateSetActiveTexts())
     } else if (phase === 'resting') {
       this.stopBackgroundService()
-      this.startHrListener((hr) => this.onRestReading(hr))
       this.startTicker(() => this.tickRest())
     }
+    if (phase !== 'idle') this.startHrListener()
   },
 
   // Inicia o app-service, que assume a FC com a pagina fechada (chamado so
@@ -238,12 +237,48 @@ export default {
 
   // ---------- sensores e timers ----------
 
-  startHrListener(onReading) {
-    this.stopHrListener()
+  // Liga o sensor de FC uma vez por treino (ou ao reabrir o app no meio
+  // dele) e so desliga ao encerrar o treino ou fechar o app. Desligar e
+  // religar a cada tela fazia o sensor medir do zero (onCurrentChange liga a
+  // medicao continua, offCurrentChange desliga), e a FC ficava parada (uns
+  // 25 s no teste no relogio) no inicio de cada serie e de cada descanso.
+  // Chamar de novo so renova a tela acesa.
+  startHrListener() {
     this.keepScreenAwake()
+    if (this.hrSensor) return
     this.hrSensor = new HeartRate()
-    this.hrHandler = () => onReading(this.hrSensor.getCurrent())
+    this.hrHandler = () => this.onHrReading(this.hrSensor.getCurrent())
     this.hrSensor.onCurrentChange(this.hrHandler)
+  },
+
+  // Cada leitura vai para a tela da fase atual. Na preparacao da serie e no
+  // registro dela, so atualiza a ultima FC valida.
+  onHrReading(hr) {
+    switch (this.session.phase) {
+      case 'capturing_ref':
+        this.onRefReading(hr)
+        break
+      case 'set_active':
+        this.onSetReading(hr)
+        break
+      case 'resting':
+        this.onRestReading(hr)
+        break
+      case 'set_ready':
+      case 'set_review':
+        this.recordLastKnownHr(hr)
+    }
+  },
+
+  // Guarda a leitura valida como a ultima FC (lastKnownHr), com que a
+  // proxima serie abre e que vira FC_fim se nenhuma leitura valida chegar nela.
+  // Devolve se a leitura era valida e foi guardada.
+  recordLastKnownHr(hr) {
+    if (!isHeartRateReadingValid(hr)) return false
+    this.lastKnownHr = hr
+    this.session.lastKnownHr = hr
+    this.persist()
+    return true
   },
 
   keepScreenAwake() {

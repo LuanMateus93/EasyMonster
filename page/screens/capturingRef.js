@@ -1,7 +1,6 @@
 // Tela de captura da FC de referencia, antes da primeira serie.
 
 import { widget, align, text_style, prop } from '@zos/ui'
-import { isHeartRateReadingValid } from '../../utils/algorithm'
 import { COLOR } from '../theme'
 
 export default {
@@ -44,11 +43,8 @@ export default {
   },
 
   onRefReading(hr) {
-    if (!isHeartRateReadingValid(hr)) return
     const justArrived = !this.lastKnownHr
-    this.lastKnownHr = hr
-    this.session.lastKnownHr = hr
-    this.persist()
+    if (!this.recordLastKnownHr(hr)) return
     if (this.hrValueWidget) {
       this.hrValueWidget.setProperty(prop.TEXT, String(hr))
     }
@@ -68,7 +64,6 @@ export default {
     this.session.setNumber = 1
     this.session.phase = 'set_ready'
     this.persist()
-    this.stopHrListener()
     this.render()
   }
 }

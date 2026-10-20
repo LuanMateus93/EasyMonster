@@ -1,12 +1,14 @@
 // Testes da geracao do tempo de descanso pelo app: tempo-base calculado a
 // partir da serie (setReview.js) e ajuste durante o descanso conforme a
-// recuperacao da FC (resting.js).
+// recuperacao da FC (resting.js). Tambem a FC do descanso levada para a
+// proxima serie (setReady.js e setActive.js) e o sensor de FC ligado o
+// treino inteiro (core.js).
 //
 // As leituras de FC sao entregues direto a onRestReading(hr), a mesma funcao
 // que o sensor do relogio chama - por isso o sensor nao precisa ser simulado.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { criarTreino, calcularSerie, passarSegundos, tempoDeDescanso } from './helpers'
+import { criarTreino, criarTreinoComSensor, enviarLeitura, sensor, calcularSerie, passarSegundos, tempoDeDescanso } from './helpers'
 
 // APIs do relogio executadas neste teste:
 // - salvar a sessao a cada mudanca do descanso (utils/state.js)
@@ -152,5 +154,122 @@ describe('Ajuste do descanso conforme a recuperacao da FC', () => {
     expect(treino.session.rest.finished).toBe(true)
     expect(treino.session.rest.finishReason).toBe('teto-300s')
     expect(tempoDeDescanso(treino)).toBe(300)
+  })
+})
+
+// Secao 4.3.2: em "Finalizar Serie", "a ultima leitura valida recebida e
+// registrada como FC_fim". As leituras do descanso tambem contam: a proxima
+// serie abre com a mais recente e, se nenhuma leitura valida chegar durante
+// a serie, ela vira FC_fim.
+describe('FC do descanso levada para a proxima serie', () => {
+  function descansoAtePronto() {
+    const treino = iniciarDescanso()
+    passarSegundos(60)
+    treino.onRestReading(105) // 56,25%
+    passarSegundos(60)
+    expect(treino.session.rest.finished).toBe(true)
+    return treino
+  }
+
+  it('a proxima serie abre com a ultima FC valida do descanso', () => {
+    const treino = descansoAtePronto()
+    treino.startNextSet()
+    expect(treino.session.phase).toBe('set_active')
+    expect(treino.lastKnownHr).toBe(105)
+  })
+
+  it('leitura inadequada no descanso nao apaga a ultima FC valida', () => {
+    const treino = iniciarDescanso()
+    treino.onRestReading(120)
+    treino.onRestReading(0)
+    expect(treino.session.lastKnownHr).toBe(120)
+  })
+
+  it('na tela "Pronto!" a leitura valida ainda atualiza a FC da proxima serie', () => {
+    const treino = descansoAtePronto()
+    treino.onRestReading(98)
+    treino.onRestReading(0) // inadequada
+    expect(treino.session.rest.lastHr).toBe(105) // o descanso encerrado nao muda
+    treino.startNextSet()
+    expect(treino.lastKnownHr).toBe(98)
+  })
+
+  it('"Pular Descanso" tambem leva a ultima FC valida do descanso', () => {
+    const treino = iniciarDescanso()
+    treino.onRestReading(120)
+    treino.nextSet()
+    treino.startSet()
+    expect(treino.lastKnownHr).toBe(120)
+  })
+
+  it('sem leitura valida na serie, a FC final e a ultima FC valida do descanso', () => {
+    const treino = descansoAtePronto()
+    treino.startNextSet()
+    treino.onSetReading(0) // inadequada
+    treino.endSet()
+    expect(treino.session.currentSet.fcFim).toBe(105)
+  })
+
+  it('leitura valida na serie substitui a FC do descanso', () => {
+    const treino = descansoAtePronto()
+    treino.startNextSet()
+    treino.onSetReading(160)
+    treino.endSet()
+    expect(treino.session.currentSet.fcFim).toBe(160)
+  })
+})
+
+// O sensor fica ligado da captura da FC de referencia ate o fim do treino.
+// Desligar e religar a cada tela fazia o sensor medir do zero, e a FC
+// ficava parada no inicio de cada serie e de cada descanso.
+describe('Sensor de FC ligado o treino inteiro', () => {
+  it('liga uma vez e so desliga ao encerrar o treino', () => {
+    const treino = criarTreinoComSensor()
+    enviarLeitura(72)
+    treino.confirmFcRef() // preparacao
+    treino.startSet()
+    enviarLeitura(150)
+    treino.endSet() // registro da serie
+    treino.computeAndStartRest()
+    enviarLeitura(105)
+    passarSegundos(120)
+    expect(treino.session.rest.finished).toBe(true)
+    treino.startNextSet()
+    expect(sensor.ligado).toBe(1)
+    expect(sensor.desligado).toBe(0)
+
+    treino.cancelWorkout()
+    expect(sensor.desligado).toBe(1)
+  })
+
+  it('cada leitura vai para a tela da fase atual', () => {
+    const treino = criarTreinoComSensor()
+    enviarLeitura(72)
+    expect(treino.lastKnownHr).toBe(72) // captura
+    treino.confirmFcRef()
+    treino.startSet()
+    enviarLeitura(150)
+    treino.endSet()
+    expect(treino.session.currentSet.fcFim).toBe(150) // serie
+    treino.computeAndStartRest()
+    enviarLeitura(111) // FC de referencia 72: 50% e o meio entre 150 e 72
+    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(50) // descanso
+  })
+
+  it('leituras na preparacao e no registro da serie tambem contam', () => {
+    const treino = criarTreinoComSensor()
+    enviarLeitura(72)
+    treino.confirmFcRef()
+    enviarLeitura(95) // preparacao
+    enviarLeitura(0) // inadequada: nao conta
+    expect(treino.session.fcRef).toBe(72) // a FC de referencia nao muda
+    treino.startSet()
+    expect(treino.lastKnownHr).toBe(95) // a serie abre com a FC da preparacao
+
+    enviarLeitura(150)
+    treino.endSet()
+    enviarLeitura(140) // registro da serie
+    expect(treino.session.currentSet.fcFim).toBe(150) // a FC final ja gravada nao muda
+    expect(treino.session.lastKnownHr).toBe(140)
   })
 })

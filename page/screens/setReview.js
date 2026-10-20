@@ -194,9 +194,10 @@ export default {
     this.session.phase = 'resting'
     this.persist()
 
-    // O app-service so deve rodar com a pagina fechada (senao os dois
-    // avaliam a recuperacao em paralelo) - ele e iniciado no onDestroy().
-    this.startHrListener((hr) => this.onRestReading(hr))
+    // O sensor ja esta ligado desde a captura: aqui so renova a tela acesa.
+    // A pagina acompanha o descanso; o app-service so assume quando ela
+    // fecha (onDestroy()), pra os dois nao avaliarem a recuperacao em paralelo.
+    this.startHrListener()
     this.startTicker(() => this.tickRest())
     this.render()
   }

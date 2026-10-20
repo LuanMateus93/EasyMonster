@@ -1,7 +1,6 @@
 // Tela da serie em execucao: cronometro e FC ao vivo, ate "Finalizar Serie".
 
 import { widget, align, text_style, prop } from '@zos/ui'
-import { isHeartRateReadingValid } from '../../utils/algorithm'
 import { COLOR, mmss } from '../theme'
 
 export default {
@@ -49,10 +48,7 @@ export default {
   },
 
   onSetReading(hr) {
-    if (!isHeartRateReadingValid(hr)) return
-    this.lastKnownHr = hr
-    this.session.lastKnownHr = hr
-    this.persist()
+    if (!this.recordLastKnownHr(hr)) return
     if (this.hrValueWidget) {
       this.hrValueWidget.setProperty(prop.TEXT, String(hr))
     }
@@ -73,7 +69,6 @@ export default {
     this.session.currentSet.fcFim = this.lastKnownHr || this.session.fcRef
     this.session.phase = 'set_review'
     this.persist()
-    this.stopHrListener()
     this.stopTicker()
     this.render()
   }

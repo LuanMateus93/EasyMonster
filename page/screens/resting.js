@@ -103,9 +103,17 @@ export default {
 
   onRestReading(hr) {
     const rest = this.session.rest
-    if (!rest || rest.finished) return
+    if (!rest) return
+
+    // Tela "Pronto!" (descanso encerrado): a leitura valida so atualiza a
+    // ultima FC valida, com que a proxima serie abre.
+    if (rest.finished) {
+      this.recordLastKnownHr(hr)
+      return
+    }
 
     recordRestReading(this.session, hr)
+    this.lastKnownHr = this.session.lastKnownHr
     this.persist()
     this.evaluateRest()
     this.refreshRestView()
@@ -153,7 +161,6 @@ export default {
   },
 
   nextSet() {
-    this.stopHrListener()
     this.stopTicker()
     this.stopBackgroundService()
 

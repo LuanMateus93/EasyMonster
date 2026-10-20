@@ -40,7 +40,7 @@ export default {
     }
     this.session.phase = 'set_active'
     this.persist()
-    this.startHrListener((hr) => this.onSetReading(hr))
+    this.startHrListener()
     this.startTicker(() => this.updateSetActiveTexts())
     this.render()
   }

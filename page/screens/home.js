@@ -63,7 +63,7 @@ export default {
     this.session.phase = 'capturing_ref'
     this.lastKnownHr = null
     this.persist()
-    this.startHrListener((hr) => this.onRefReading(hr))
+    this.startHrListener()
     this.render()
   }
 }

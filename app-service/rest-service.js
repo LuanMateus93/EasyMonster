@@ -1,6 +1,7 @@
 // App Service: mantem o acompanhamento da FC com o app fechado - durante a
 // serie (so registra a ultima FC, pra fcFim refletir o fim real da serie)
-// e durante o descanso (avalia a recuperacao e encerra o descanso).
+// e durante o descanso (tambem registra a ultima FC, avalia a recuperacao e
+// encerra o descanso).
 // Nao ha timers nem UI aqui (limitacao da plataforma) - a checagem so
 // roda a cada nova leitura do sensor de FC (onCurrentChange).
 
