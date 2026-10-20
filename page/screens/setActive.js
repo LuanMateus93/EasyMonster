@@ -66,7 +66,7 @@ export default {
   },
 
   endSet() {
-    this.session.currentSet.fcFim = this.lastKnownHr || this.session.fcRef
+    this.session.currentSet.fcFim = this.lastKnownHr
     this.session.phase = 'set_review'
     this.persist()
     this.stopTicker()

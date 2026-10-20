@@ -273,3 +273,32 @@ describe('Sensor de FC ligado o treino inteiro', () => {
     expect(treino.session.lastKnownHr).toBe(140)
   })
 })
+
+// Sem leitura valida durante a serie, a FC final vem sempre da ultima FC
+// valida guardada - nunca fica vazia, nem na primeira serie.
+describe('FC final sem leitura valida na serie', () => {
+  it('primeira serie: a FC final e a leitura usada como FC de referencia', () => {
+    const treino = criarTreinoComSensor()
+    enviarLeitura(72)
+    treino.confirmFcRef()
+    treino.startSet()
+    enviarLeitura(0) // inadequada
+    treino.endSet()
+    expect(treino.session.currentSet.fcFim).toBe(72)
+  })
+
+  it('app reaberto no meio da serie: a FC final e a ultima FC salva antes de fechar', () => {
+    const antes = criarTreinoComSensor()
+    enviarLeitura(72)
+    antes.confirmFcRef()
+    antes.startSet()
+    enviarLeitura(140)
+
+    // A pagina e destruida e recriada: so a sessao salva sobrevive.
+    const depois = criarTreino()
+    depois.session = JSON.parse(JSON.stringify(antes.session))
+    depois.resumeSideEffects()
+    depois.endSet()
+    expect(depois.session.currentSet.fcFim).toBe(140)
+  })
+})

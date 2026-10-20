@@ -34,7 +34,6 @@ export default {
       load: previous ? previous.load : 20,
       reps: previous ? previous.reps : 10,
       rpe: previous ? previous.rpe : 5,
-      fcStart: this.lastKnownHr,
       fcFim: null,
       startedAt: Date.now()
     }

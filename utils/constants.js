@@ -4,7 +4,6 @@ export const SESSION_FILE = 'session.json'
 
 // Lista de exercicios pre-cadastrados, agrupados por musculo (Figura 1: "exercicio (pre-cadastrados)")
 export const EXERCISES = [
-  // Peito
   { name: 'Supino Reto', group: 'Peito' },
   { name: 'Supino Inclinado', group: 'Peito' },
   { name: 'Supino Declinado', group: 'Peito' },
@@ -15,7 +14,6 @@ export const EXERCISES = [
   { name: 'Pullover', group: 'Peito' },
   { name: 'Flexao de Braco', group: 'Peito' },
 
-  // Triceps
   { name: 'Triceps Pulley', group: 'Triceps' },
   { name: 'Triceps Testa', group: 'Triceps' },
   { name: 'Triceps Coice', group: 'Triceps' },
@@ -26,7 +24,6 @@ export const EXERCISES = [
   { name: 'Flexao Diamante', group: 'Triceps' },
   { name: 'Paralelas', group: 'Triceps' },
 
-  // Biceps
   { name: 'Rosca Direta', group: 'Biceps' },
   { name: 'Rosca Martelo', group: 'Biceps' },
   { name: 'Rosca Scott', group: 'Biceps' },
@@ -37,7 +34,6 @@ export const EXERCISES = [
   { name: 'Rosca Zottman', group: 'Biceps' },
   { name: 'Rosca na Polia', group: 'Biceps' },
 
-  // Ombro
   { name: 'Desenvolvimento', group: 'Ombro' },
   { name: 'Desenvolvimento Arnold', group: 'Ombro' },
   { name: 'Elevacao Lateral', group: 'Ombro' },
@@ -45,11 +41,9 @@ export const EXERCISES = [
   { name: 'Face Pull', group: 'Ombro' },
   { name: 'Crucifixo Invertido', group: 'Ombro' },
 
-  // Trapezio
   { name: 'Encolhimento de Ombros', group: 'Trapezio' },
   { name: 'Remada Alta', group: 'Trapezio' },
 
-  // Costas
   { name: 'Remada Curvada', group: 'Costas' },
   { name: 'Remada Baixa', group: 'Costas' },
   { name: 'Remada Serrote', group: 'Costas' },
@@ -60,13 +54,11 @@ export const EXERCISES = [
   { name: 'Barra Fixa Supinada', group: 'Costas' },
   { name: 'Levantamento Terra', group: 'Costas' },
 
-  // Antebraco
   { name: 'Rosca de Punho', group: 'Antebraco' },
   { name: 'Rosca de Punho Invertida', group: 'Antebraco' },
   { name: 'Suspensao na Barra', group: 'Antebraco' },
   { name: 'Rolo de Punho', group: 'Antebraco' },
 
-  // Abdomen
   { name: 'Abdominal', group: 'Abdomen' },
   { name: 'Abdominal Infra', group: 'Abdomen' },
   { name: 'Abdominal na Polia', group: 'Abdomen' },
@@ -77,7 +69,6 @@ export const EXERCISES = [
   { name: 'Elevacao de Pernas', group: 'Abdomen' },
   { name: 'Prancha', group: 'Abdomen' },
 
-  // Pernas
   { name: 'Agachamento', group: 'Pernas' },
   { name: 'Agachamento Frontal', group: 'Pernas' },
   { name: 'Agachamento Bulgaro', group: 'Pernas' },
@@ -95,12 +86,10 @@ export const EXERCISES = [
   { name: 'Cadeira Abdutora', group: 'Pernas' },
   { name: 'Good Morning', group: 'Pernas' },
 
-  // Panturrilha
   { name: 'Elevacao de Panturrilha', group: 'Panturrilha' },
   { name: 'Panturrilha Sentado', group: 'Panturrilha' },
   { name: 'Panturrilha no Leg Press', group: 'Panturrilha' },
 
-  // Gluteos
   { name: 'Elevacao Pelvica', group: 'Gluteos' },
   { name: 'Ponte com Barra', group: 'Gluteos' },
   { name: 'Gluteo na Polia', group: 'Gluteos' },

@@ -3,7 +3,6 @@
 import { readFileSync, writeFileSync, rmSync } from '@zos/fs'
 import { SESSION_FILE, PROFILE_FILE, HISTORY_FILE, HISTORY_SCHEMA_VERSION } from './constants'
 
-// Gera IDs para indentificações
 function generateId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
@@ -32,22 +31,18 @@ function writeJson(path, value, what) {
   }
 }
 
-// Lê o arquivo PROFILE_FILE
 export function loadProfile() {
   return readJson(PROFILE_FILE)
 }
 
-//Salva informações no arquivo PROFILE_FILE
 export function saveProfile(profile) {
   writeJson(PROFILE_FILE, profile, 'perfil')
 }
 
-// Lê o arquivo SESSION_FILE
 export function loadSession() {
   return readJson(SESSION_FILE)
 }
 
-//Salva informações no arquivo SESSION_FILE
 export function saveSession(session) {
   writeJson(SESSION_FILE, session, 'sessão')
 }
@@ -70,13 +65,11 @@ function getDeviceId() {
   return profile.deviceId
 }
 
-//Lê o arquivo HISTORY_FILE
 export function loadHistory() {
   const parsed = readJson(HISTORY_FILE)
   return Array.isArray(parsed) ? parsed : []
 }
 
-//Salva o treino no HISTORY_FILE
 export function appendWorkoutRecord(fields) {
   const history = loadHistory()
   history.push({

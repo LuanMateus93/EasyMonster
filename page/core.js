@@ -182,8 +182,8 @@ export default {
 
     // lastKnownHr vive so na instancia da pagina - se a tela apagou e o
     // Zepp OS destruiu/reconstruiu a pagina no meio de uma fase, sem isso
-    // a FC ao vivo voltaria a "--" e endSet() cairia no fallback errado
-    // (fcRef, a FC de repouso do inicio do treino) em vez da ultima leitura real.
+    // a FC ao vivo voltaria a "--" e endSet() gravaria a FC final vazia se
+    // nenhuma leitura nova chegasse, em vez da ultima leitura real.
     // Restaurado em qualquer fase: ele segue as leituras validas de todas as
     // telas do treino (onHrReading), e a proxima serie (startSet()) abre com ele.
     this.lastKnownHr = this.session.lastKnownHr || null
