@@ -1,8 +1,9 @@
 # EasyMonster
 
-Mini Program para Zepp OS (Amazfit/Mi Band) que recomenda, em tempo real, o
-tempo de descanso entre séries de treinamento resistido, adaptando a
-recomendação com base na frequência cardíaca captada pelo próprio relógio.
+Mini Program para Zepp OS (relógios Amazfit de tela redonda com API 4.0) que
+recomenda, em tempo real, o tempo de descanso entre séries de treinamento
+resistido, adaptando a recomendação com base na frequência cardíaca captada
+pelo próprio relógio.
 
 Projeto desenvolvido como parte do TCC de Luan Mateus Cenci Alchieri.
 
@@ -10,8 +11,8 @@ Projeto desenvolvido como parte do TCC de Luan Mateus Cenci Alchieri.
 
 O app conduz o usuário por um fluxo de série de treino:
 
-1. **Captura da FC de referência** — o usuário fica parado alguns segundos
-   enquanto o sensor de frequência cardíaca estabiliza uma leitura base.
+1. **Captura da FC de referência** — o usuário fica parado e confirma a
+   leitura de FC exibida, que passa a ser a FC de referência do treino.
 2. **Execução da série** — cronômetro em tela e leitura contínua de FC
    durante o exercício.
 3. **Registro da série** — exercício, carga, repetições e RPE (percepção de
