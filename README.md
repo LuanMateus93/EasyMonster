@@ -69,19 +69,19 @@ as leituras de FC em geral são entregues direto às funções que o sensor
 chamaria (`onRestReading`, `onSetReading`); os testes do sensor ligado o
 treino inteiro e o do App Service usam um sensor simulado.
 
-- `tests/algorithm.test.js` — equações do algoritmo (FCmax, FC relativa,
+- `tests/algorithm.test.mjs` — equações do algoritmo (FCmax, FC relativa,
   1RM, carga relativa, RPE, IES, tempo-base, recuperação), parâmetros do
   IES, validação da leitura de FC e regra de monitoramento do descanso.
-- `tests/restTime.test.js` — tempo de descanso gerado pelo app após a
+- `tests/restTime.test.mjs` — tempo de descanso gerado pelo app após a
   série e seu ajuste pela recuperação da FC (término no tempo-base,
   extensão de 30s, leitura inadequada na checagem e teto de 300s), a FC do
   descanso levada para a próxima série e o sensor de FC ligado o treino
   inteiro.
-- `tests/restService.test.js` — o mesmo ajuste do descanso feito pelo App
+- `tests/restService.test.mjs` — o mesmo ajuste do descanso feito pelo App
   Service com o app fechado, que também guarda a última FC válida.
-- `tests/history.test.js` — valores gravados de cada série e registro do
+- `tests/history.test.mjs` — valores gravados de cada série e registro do
   treino finalizado no histórico.
-- `tests/state.test.js` — persistência do perfil (idade) e da sessão em
+- `tests/state.test.mjs` — persistência do perfil (idade) e da sessão em
   andamento, leitura de arquivos vazios/corrompidos e falha na gravação.
 
 ### Erro "Cannot find module 'zeppos-app-utils'"

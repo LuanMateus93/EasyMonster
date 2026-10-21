@@ -1,6 +1,6 @@
 // Testes do App Service (app-service/rest-service.js), que acompanha o
 // descanso com o app fechado. Ele deve decidir igual a tela de descanso
-// (restTime.test.js), com a mesma regra da secao 3.6.4.
+// (restTime.test.mjs), com a mesma regra da secao 3.6.4.
 //
 // O servico nao tem timers: ele so checa o descanso quando o sensor entrega
 // uma leitura nova. Aqui o sensor e simulado e cada leitura e entregue no
