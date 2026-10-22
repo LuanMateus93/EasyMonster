@@ -31,18 +31,18 @@ export function estimateOneRepMax(load, reps) {
   return load * (1 + reps / 30)
 }
 
-// Equacao 3.4 - carga relativa e RPE normalizada.
+// Equacao 3.4 - carga relativa.
 export function relativeLoad(load, oneRepMaxRef) {
   if (!oneRepMaxRef || oneRepMaxRef <= 0) return 0
   return clamp(load / oneRepMaxRef, 0, 1)
 }
 
-// Equacao 3.4 - RPE normalizada (escala 0-10 para 0-1).
+// Equacao 3.5 - RPE normalizada (escala 0-10 para 0-1).
 export function relativeRpe(rpe) {
   return clamp(rpe, 0, 10) / 10
 }
 
-// Equacao 3.5 - Indice de Exigencia da Serie (regra heuristica autoral).
+// Equacao 3.6 - Indice de Exigencia da Serie (regra heuristica autoral).
 export function exigenceIndex({ fcRel, cargaRel, rpeRel }) {
   return (
     IES_WEIGHTS.fc * fcRel +
@@ -57,7 +57,7 @@ export function baseRestTime(ies) {
   return range ? range.tBase : IES_RANGES[IES_RANGES.length - 1].tBase
 }
 
-// Equacao 3.6 - percentual operacional de recuperacao da FC durante o descanso.
+// Equacao 3.7 - percentual operacional de recuperacao da FC durante o descanso.
 export function recoveryPercent(fcFim, fcCurrent, fcRef) {
   const span = fcFim - fcRef
   if (span <= 0) return 100
