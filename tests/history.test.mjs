@@ -1,8 +1,9 @@
 // Testes do historico: cada serie calculada guarda os valores do algoritmo
-// e, ao finalizar o treino, tudo e gravado em history.json (utils/state.js).
+// e o resultado do seu descanso e, ao finalizar o treino, tudo e gravado em
+// history.json (utils/state.js).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { criarTreino, calcularSerie } from './helpers'
+import { criarTreino, calcularSerie, passarSegundos } from './helpers'
 import { loadHistory } from '../utils/state'
 import { computeBaseRest } from '../utils/algorithm'
 import { EXERCISES, HISTORY_SCHEMA_VERSION } from '../utils/constants'
@@ -73,6 +74,67 @@ describe('Registro da serie', () => {
       const esperado = computeBaseRest({ age: 30, fcRef: 70, fcFim: s.fcFim, load: s.load, reps: s.reps, rpe: s.rpe })
       expect(s.ies).toBe(esperado.ies)
       expect(s.tBase).toBe(esperado.tBase)
+    })
+  })
+})
+
+// Nos testes abaixo: FC de referencia 70 e FC final 150, tempo-base de 120s.
+// 50% de recuperacao corresponde a FC 110.
+describe('Resultado do descanso', () => {
+  function iniciarDescanso() {
+    const treino = criarTreino({ age: 30, fcRef: 70 })
+    calcularSerie(treino, { fcFim: 150, load: 80, reps: 10, rpe: 8 })
+    return treino
+  }
+
+  it('descanso encerrado pela regra: grava o tempo final, as prorrogacoes, o motivo e as leituras de FC', () => {
+    const treino = iniciarDescanso()
+    passarSegundos(40)
+    treino.onRestReading(130)
+    passarSegundos(40)
+    treino.onRestReading(0) // inadequada
+    passarSegundos(20)
+    treino.onRestReading(115) // 43,75%: a checagem dos 120s prorroga
+    passarSegundos(40)
+    treino.onRestReading(105) // 56,25%
+    passarSegundos(10)
+
+    expect(treino.session.completedSets[0].rest).toEqual({
+      tFinal: 150,
+      incrementsApplied: 30,
+      finishReason: 'recuperacao-atingida',
+      hrReadings: [[40, 130], [80, null], [100, 115], [140, 105]]
+    })
+  })
+
+  it('"Pular Descanso" grava o tempo ate o toque como tempo final', () => {
+    const treino = iniciarDescanso()
+    passarSegundos(30)
+    treino.onRestReading(140)
+    passarSegundos(15)
+    treino.nextSet()
+
+    expect(treino.session.completedSets[0].rest).toEqual({
+      tFinal: 45,
+      incrementsApplied: 0,
+      finishReason: 'descanso-pulado',
+      hrReadings: [[30, 140]]
+    })
+  })
+
+  it('finalizar o treino leva o resultado do descanso ao historico, sem as leituras da tela "Pronto!"', () => {
+    const treino = iniciarDescanso()
+    passarSegundos(60)
+    treino.onRestReading(105) // 56,25%
+    passarSegundos(60) // encerrado no tempo-base
+    treino.onRestReading(98) // tela "Pronto!"
+    treino.completeWorkout()
+
+    expect(loadHistory()[0].sets[0].rest).toEqual({
+      tFinal: 120,
+      incrementsApplied: 0,
+      finishReason: 'recuperacao-atingida',
+      hrReadings: [[60, 105]]
     })
   })
 })

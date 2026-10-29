@@ -6,7 +6,7 @@
 
 import { widget, align, text_style, prop } from '@zos/ui'
 import { EXERCISES } from '../../utils/constants'
-import { recordRestReading, advanceRest } from '../../utils/algorithm'
+import { recordRestReading, advanceRest, finishRest } from '../../utils/algorithm'
 import { COLOR, mmss } from '../theme'
 
 export default {
@@ -112,7 +112,7 @@ export default {
       return
     }
 
-    recordRestReading(this.session, hr)
+    recordRestReading(this.session, hr, Date.now())
     this.lastKnownHr = this.session.lastKnownHr
     this.persist()
     this.evaluateRest()
@@ -160,10 +160,13 @@ export default {
     this.startSet()
   },
 
+  // "Pular Descanso": o descanso termina aqui, e o tempo ate o toque fica
+  // como tempo final na serie (finishRest).
   nextSet() {
     this.stopTicker()
     this.stopBackgroundService()
 
+    finishRest(this.session, 'descanso-pulado', Date.now())
     this.session.setNumber += 1
     this.session.rest = null
     this.session.phase = 'set_ready'

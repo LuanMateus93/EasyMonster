@@ -133,6 +133,6 @@ export const PROFILE_FILE = 'profile.json'
 
 // Historico de treinos concluidos (append-only, um registro por treino finalizado - nunca por treino cancelado), cada um com sua lista de series. schemaVersion identifica o formato do registro
 export const HISTORY_FILE = 'history.json'
-export const HISTORY_SCHEMA_VERSION = 2
+export const HISTORY_SCHEMA_VERSION = 3
 
 export const REST_SERVICE_FILE = 'app-service/rest-service'

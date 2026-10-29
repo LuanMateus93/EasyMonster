@@ -58,7 +58,7 @@ nem simulador:
 ```bash
 npm test               # executa todos os testes
 npm run test:watch     # reexecuta a cada alteração
-npm run test:coverage  # gera relatório de cobertura (coverage/index.html)
+npm run test:coverage  # mostra a cobertura dos testes no terminal
 ```
 
 Os testes cobrem apenas a lógica de cálculo do app, não a interface. As APIs
@@ -79,9 +79,11 @@ treino inteiro e o do App Service usam um sensor simulado.
   descanso levada para a próxima série e o sensor de FC ligado o treino
   inteiro.
 - `tests/restService.test.mjs` — o mesmo ajuste do descanso feito pelo App
-  Service com o app fechado, que também guarda a última FC válida.
-- `tests/history.test.mjs` — valores gravados de cada série e registro do
-  treino finalizado no histórico.
+  Service com o app fechado, que também guarda a última FC válida e o
+  resultado do descanso na série.
+- `tests/history.test.mjs` — valores gravados de cada série, resultado do
+  descanso (tempo final, prorrogações, motivo e leituras de FC, inclusive com
+  "Pular Descanso") e registro do treino finalizado no histórico.
 - `tests/state.test.mjs` — persistência do perfil (idade) e da sessão em
   andamento, leitura de arquivos vazios/corrompidos e falha na gravação.
 

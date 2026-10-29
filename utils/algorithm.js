@@ -120,14 +120,22 @@ export function isTrackedPhase(session) {
     (session.phase === 'resting' && !!session.rest && !session.rest.finished))
 }
 
+// Segundos inteiros desde o inicio do descanso ate `now`.
+function restElapsedSeconds(rest, now) {
+  return Math.floor((now - rest.startedAt) / 1000)
+}
+
 // Guarda a leitura de FC mais recente do descanso. Valida: atualiza a FC
 // exibida, o Rec_FC(t) e a ultima FC valida (lastKnownHr), com que a proxima
 // serie abre e que vira FC_fim se nenhuma leitura valida chegar nela.
 // Inadequada (fora de 30-250 bpm): nao entra no calculo e fica sem Rec_FC(t)
-// (null) ate a proxima leitura valida.
-export function recordRestReading(session, hr) {
+// (null) ate a proxima leitura valida. Toda leitura entra na curva do
+// descanso (hrReadings) com o segundo em que chegou; a inadequada, como null.
+export function recordRestReading(session, hr, now) {
   const rest = session.rest
-  if (isHeartRateReadingValid(hr)) {
+  const valid = isHeartRateReadingValid(hr)
+  rest.hrReadings.push([restElapsedSeconds(rest, now), valid ? hr : null])
+  if (valid) {
     session.lastKnownHr = hr
     rest.lastHr = hr
     rest.lastRecoveryPercent = recoveryPercent(session.currentSet.fcFim, hr, session.fcRef)
@@ -142,15 +150,30 @@ export function recordRestReading(session, hr) {
 export function advanceRest(session, now) {
   const rest = session.rest
   const step = evaluateRecoveryStep({
-    elapsedSeconds: Math.floor((now - rest.startedAt) / 1000),
+    elapsedSeconds: restElapsedSeconds(rest, now),
     tBase: rest.tBase + rest.incrementsApplied,
     recoveryReading: rest.lastRecoveryPercent
   })
   if (step.done) {
-    rest.finished = true
-    rest.finishReason = step.reason
+    finishRest(session, step.reason, now)
   } else if (step.increment) {
     rest.incrementsApplied += step.increment
   }
   return step
+}
+
+// Encerra o descanso (pela regra ou por "Pular Descanso") e guarda o
+// resultado dele na serie que o originou, a ultima de completedSets, que vai
+// para o historico com o treino: tempo final efetivo, prorrogacoes, motivo
+// do encerramento e as leituras de FC do descanso.
+export function finishRest(session, reason, now) {
+  const rest = session.rest
+  rest.finished = true
+  rest.finishReason = reason
+  session.completedSets[session.completedSets.length - 1].rest = {
+    tFinal: restElapsedSeconds(rest, now),
+    incrementsApplied: rest.incrementsApplied,
+    finishReason: reason,
+    hrReadings: rest.hrReadings
+  }
 }

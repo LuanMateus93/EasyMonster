@@ -71,12 +71,14 @@ function fecharAppNoDescanso() {
     phase: 'resting',
     fcRef: 70,
     currentSet: { fcFim: 150 },
+    completedSets: [{ setNumber: 1, fcFim: 150, tBase: 120 }],
     rest: {
       tBase: 120,
       startedAt: INICIO,
       incrementsApplied: 0,
       lastHr: 150,
       lastRecoveryPercent: null,
+      hrReadings: [],
       finished: false,
       finishReason: null
     }
@@ -151,5 +153,19 @@ describe('Descanso com o app fechado (App Service)', () => {
     leituraAos(30, 120)
     leituraAos(60, 0) // inadequada
     expect(sessaoGravada().lastKnownHr).toBe(120)
+  })
+
+  it('grava na serie o resultado do descanso encerrado com o app fechado', () => {
+    fecharAppNoDescanso()
+    leituraAos(30, 0) // inadequada
+    leituraAos(120, 120) // 37,5%
+    leituraAos(152, 104) // 57,5%, depois da checagem dos 150s
+
+    expect(sessaoGravada().completedSets[0].rest).toEqual({
+      tFinal: 152,
+      incrementsApplied: 30,
+      finishReason: 'recuperacao-atingida',
+      hrReadings: [[30, null], [120, 120], [152, 104]]
+    })
   })
 })

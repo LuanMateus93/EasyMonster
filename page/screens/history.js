@@ -7,6 +7,14 @@
 import { COLOR, formatDateTime } from '../theme'
 import { loadHistory } from '../../utils/state'
 
+// Motivo do encerramento do descanso (finishRest, utils/algorithm.js) numa
+// palavra, pra caber na linha do descanso.
+const REST_REASON_LABELS = {
+  'recuperacao-atingida': 'recuperado',
+  'teto-300s': 'teto',
+  'descanso-pulado': 'pulado'
+}
+
 export default {
   openHistory() {
     // Mais recente primeiro - o que o usuario quer ver de cara.
@@ -123,9 +131,10 @@ export default {
     const sets = workout.sets
     const record = sets[this.historySetIndex]
 
-    const [dateY, posY, exerciseY, metricsY, hrY, navY, backY] = this.layoutStack([
+    const [dateY, posY, exerciseY, metricsY, hrY, restY, navY, backY] = this.layoutStack([
       { h: 26, gap: 10 },
       { h: 26, gap: 16 },
+      { h: 34, gap: 10 },
       { h: 34, gap: 10 },
       { h: 34, gap: 10 },
       { h: 34, gap: 24 },
@@ -138,10 +147,15 @@ export default {
     this.addLabel(`Serie ${record.setNumber} - ${record.exercise}`, exerciseY, { size: 20, height: 34 })
     this.addLabel(`${record.load}kg x${record.reps} - RPE ${record.rpe}`, metricsY, { size: 20, height: 34 })
     this.addLabel(
-      `FC ${workout.fcRef}->${record.fcFim} - IES ${record.ies.toFixed(2)} - desc ${record.tBase}s`,
+      `FC ${workout.fcRef}->${record.fcFim} - IES ${record.ies.toFixed(2)} - base ${record.tBase}s`,
       hrY,
       { size: 16, height: 34 }
     )
+    // Treinos gravados antes do registro do descanso (schemaVersion < 3) nao
+    // tem record.rest - a linha fica vazia.
+    if (record.rest) {
+      this.addLabel(this.historyRestText(record.rest), restY, { size: 16, height: 34 })
+    }
 
     this.addStepButtonsRow(
       navY, '< Anterior', 'Proxima >',
@@ -149,5 +163,11 @@ export default {
     )
 
     this.addButton('Voltar', backY, () => this.closeHistorySets(), { height: 50, normalColor: COLOR.neutral, pressColor: COLOR.neutralPress })
+  },
+
+  // Ex.: "Descanso 90s (+30s) - recuperado". Sem prorrogacao, sem o "(+..s)".
+  historyRestText(rest) {
+    const increments = rest.incrementsApplied > 0 ? ` (+${rest.incrementsApplied}s)` : ''
+    return `Descanso ${rest.tFinal}s${increments} - ${REST_REASON_LABELS[rest.finishReason]}`
   }
 }

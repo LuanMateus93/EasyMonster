@@ -14,7 +14,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['utils/**'],
-      reporter: ['text', 'html']
+      reporter: ['text']
     }
   }
 })

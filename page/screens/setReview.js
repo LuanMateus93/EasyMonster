@@ -188,6 +188,9 @@ export default {
       incrementsApplied: 0,
       lastHr: set.fcFim,
       lastRecoveryPercent: null,
+      // Leituras de FC do descanso, [segundo, FC]; vao para a serie em
+      // completedSets quando o descanso termina (finishRest).
+      hrReadings: [],
       finished: false,
       finishReason: null
     }

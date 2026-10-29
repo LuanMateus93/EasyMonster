@@ -40,8 +40,9 @@ function onSetReading(session, hr) {
 
 // Descanso: mesma regra da tela (utils/algorithm.js), checada a cada leitura.
 function onRestReading(session, hr) {
-  recordRestReading(session, hr)
-  const step = advanceRest(session, Date.now())
+  const now = Date.now()
+  recordRestReading(session, hr, now)
+  const step = advanceRest(session, now)
   saveSession(session)
   if (step.done) stopAndExit()
 }
