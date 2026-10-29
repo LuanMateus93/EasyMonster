@@ -5,7 +5,10 @@
 
 import { HeartRate } from '@zos/sensor'
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
-import { setPageBrightTime, pauseDropWristScreenOff, pausePalmScreenOff } from '@zos/display'
+import {
+  setPageBrightTime, pauseDropWristScreenOff, pausePalmScreenOff,
+  resetPageBrightTime, resetDropWristScreenOff, resetPalmScreenOff
+} from '@zos/display'
 import { start as startService, stop as stopService } from '@zos/app-service'
 import { requestPermission } from '@zos/app'
 import { notify } from '@zos/notification'
@@ -291,6 +294,19 @@ export default {
     }
   },
 
+  // Desfaz o keepScreenAwake ao encerrar o treino: a tela volta a apagar no
+  // tempo do sistema, ao abaixar o pulso e ao cobrir com a palma. Sem isso,
+  // com o app aberto na tela inicial, ela seguia acesa ate o fim dos 30min.
+  releaseScreen() {
+    try {
+      resetPageBrightTime()
+      resetDropWristScreenOff()
+      resetPalmScreenOff()
+    } catch (e) {
+      console.log('nao foi possivel restaurar a tela', e)
+    }
+  },
+
   stopHrListener() {
     if (this.hrSensor && this.hrHandler) {
       try {
@@ -362,6 +378,7 @@ export default {
     this.stopHrListener()
     this.stopTicker()
     this.stopBackgroundService()
+    this.releaseScreen()
 
     clearSession()
     this.session = this.createInitialSession()

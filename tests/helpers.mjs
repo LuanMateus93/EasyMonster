@@ -67,6 +67,7 @@ export function criarTreinoComSensor({ age = 30 } = {}) {
   treino.startHrListener = core.startHrListener
   treino.resetToIdle = core.resetToIdle
   treino.keepScreenAwake = () => {}
+  treino.releaseScreen = () => {}
   treino.session.phase = 'capturing_ref'
   treino.startHrListener()
   return treino
