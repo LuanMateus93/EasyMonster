@@ -13,7 +13,9 @@ import {
   recoveryPercent,
   isHeartRateReadingValid,
   computeBaseRest,
-  evaluateRecoveryStep
+  evaluateRecoveryStep,
+  advanceRest,
+  receiveRestReading
 } from '../utils/algorithm'
 import { IES_WEIGHTS, IES_RANGES, REST_MAX_SECONDS } from '../utils/constants'
 
@@ -250,5 +252,29 @@ describe('Secao 3.6.4 - monitoramento da recuperacao', () => {
       .toEqual({ done: true, reason: 'teto-300s' })
     expect(evaluateRecoveryStep({ elapsedSeconds: 310, tBase: 300, recoveryReading: null }))
       .toEqual({ done: true, reason: 'teto-300s' })
+  })
+
+  // Serie do historico da Figura 10b: FC_ref 76, FC_fim 101 e tempo-base de
+  // 60s. A checagem dos 60s roda 1s atrasada, e a dos 90s so roda com a
+  // leitura dos 91s, que chega depois do encerramento e fica fora do registro.
+  it('checagem atrasada: o descanso termina no instante da reavaliacao, nao no da checagem', () => {
+    const session = {
+      fcRef: 76,
+      currentSet: { fcFim: 101 },
+      completedSets: [{}],
+      rest: { tBase: 60, startedAt: 0, incrementsApplied: 0, lastRecoveryPercent: null, hrReadings: [], finished: false }
+    }
+    receiveRestReading(session, 92, 53000) // 36%
+    advanceRest(session, 61000) // reavaliacao dos 60s: prorroga
+    receiveRestReading(session, 88, 88000) // 52%
+    receiveRestReading(session, 0, 91000) // inadequada; a reavaliacao dos 90s encerra antes dela
+
+    expect(session.completedSets[0].rest).toEqual({
+      tFinal: 90,
+      incrementsApplied: 30,
+      finishReason: 'recuperacao-atingida',
+      hrReadings: [[53, 92], [88, 88]]
+    })
+    expect(session.lastKnownHr).toBe(88)
   })
 })

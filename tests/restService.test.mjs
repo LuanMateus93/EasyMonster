@@ -2,16 +2,17 @@
 // descanso com o app fechado. Ele deve decidir igual a tela de descanso
 // (restTime.test.mjs), com a mesma regra da secao 3.6.4.
 //
-// O servico nao tem timers: ele so checa o descanso quando o sensor entrega
-// uma leitura nova. Aqui o sensor e simulado e cada leitura e entregue no
-// segundo desejado do descanso.
+// O servico nao tem timers: ele checa o descanso quando o sensor entrega uma
+// leitura nova e a cada minuto (sensor Time). Aqui os dois sao simulados, e
+// cada leitura e cada virada de minuto acontecem no segundo desejado do descanso.
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import { SESSION_FILE } from '../utils/constants'
 
-// APIs do relogio executadas neste teste: arquivos (@zos/fs) em memoria, o
-// sensor de FC (@zos/sensor) e o encerramento do servico (@zos/app-service).
-const relogio = vi.hoisted(() => ({ arquivos: new Map(), fc: null, aoMudarFc: null, encerrado: false }))
+// APIs do relogio executadas neste teste: arquivos (@zos/fs) em memoria, os
+// sensores de FC e de tempo (@zos/sensor) e o encerramento do servico
+// (@zos/app-service).
+const relogio = vi.hoisted(() => ({ arquivos: new Map(), fc: null, aoMudarFc: null, aCadaMinuto: null, encerrado: false }))
 vi.mock('@zos/fs', () => ({
   readFileSync: ({ path }) => relogio.arquivos.get(path),
   writeFileSync: ({ path, data }) => {
@@ -31,6 +32,11 @@ vi.mock('@zos/sensor', () => ({
     }
     offCurrentChange() {
       relogio.aoMudarFc = null
+    }
+  },
+  Time: class {
+    onPerMinute(callback) {
+      relogio.aCadaMinuto = callback
     }
   }
 }))
@@ -57,6 +63,7 @@ beforeEach(() => {
   relogio.arquivos.clear()
   relogio.fc = null
   relogio.aoMudarFc = null
+  relogio.aCadaMinuto = null
   relogio.encerrado = false
 })
 
@@ -90,6 +97,13 @@ function leituraAos(segundos, fc) {
   vi.setSystemTime(INICIO + segundos * 1000)
   relogio.fc = fc
   relogio.aoMudarFc()
+}
+
+// O relogio vira o minuto (o descanso comeca as 18:00:00, entao as viradas
+// caem nos segundos 60, 120, 180...): o servico checa sem leitura nova.
+function minutoAos(segundos) {
+  vi.setSystemTime(INICIO + segundos * 1000)
+  relogio.aCadaMinuto()
 }
 
 function sessaoGravada() {
@@ -126,6 +140,42 @@ describe('Descanso com o app fechado (App Service)', () => {
     expect(relogio.encerrado).toBe(true)
   })
 
+  // Como na tela, a checagem dos 120s usa a leitura mais recente naquele
+  // instante, e nao a de 108 bpm, que chega logo depois.
+  it('recuperacao insuficiente na checagem: o descanso e estendido em 30s, igual a tela', () => {
+    fecharAppNoDescanso()
+    leituraAos(0, 140) // 12,5%
+    leituraAos(120.5, 108) // 52,5%, logo depois da checagem dos 120s
+    expect(descansoGravado().finished).toBe(false)
+    expect(descansoGravado().incrementsApplied).toBe(30)
+
+    minutoAos(180) // sem leitura nova: a checagem dos 150s roda na virada do minuto
+    expect(sessaoGravada().completedSets[0].rest).toMatchObject({
+      tFinal: 150,
+      incrementsApplied: 30,
+      finishReason: 'recuperacao-atingida'
+    })
+    expect(relogio.encerrado).toBe(true)
+  })
+
+  it('sem nenhuma leitura: o descanso e estendido em 30s a cada checagem ate 300s, igual a tela', () => {
+    fecharAppNoDescanso()
+    minutoAos(60)
+    minutoAos(120)
+    minutoAos(180)
+    minutoAos(240)
+    expect(descansoGravado().finished).toBe(false)
+    expect(descansoGravado().incrementsApplied).toBe(150)
+
+    minutoAos(300)
+    expect(sessaoGravada().completedSets[0].rest).toMatchObject({
+      tFinal: 300,
+      incrementsApplied: 180,
+      finishReason: 'teto-300s'
+    })
+    expect(relogio.encerrado).toBe(true)
+  })
+
   it('leitura valida depois da inadequada volta a valer na checagem', () => {
     fecharAppNoDescanso()
     leituraAos(30, 0)
@@ -148,6 +198,24 @@ describe('Descanso com o app fechado (App Service)', () => {
     expect(descansoGravado().finishReason).toBe('teto-300s')
   })
 
+  // Checagem atrasada: o descanso termina no teto, e a leitura que chega
+  // depois dele fica fora do registro.
+  it('leitura que so chega depois dos 300s: o tempo final fica em 300s', () => {
+    fecharAppNoDescanso()
+    leituraAos(120, 145)
+    leituraAos(290, 146)
+    leituraAos(340, 145) // 50s sem leitura
+
+    expect(sessaoGravada().completedSets[0].rest).toEqual({
+      tFinal: 300,
+      incrementsApplied: 180,
+      finishReason: 'teto-300s',
+      hrReadings: [[120, 145], [290, 146]]
+    })
+    expect(sessaoGravada().lastKnownHr).toBe(145) // so atualiza a ultima FC valida
+    expect(relogio.encerrado).toBe(true)
+  })
+
   it('guarda a ultima FC valida do descanso para a proxima serie', () => {
     fecharAppNoDescanso()
     leituraAos(30, 120)
@@ -159,11 +227,12 @@ describe('Descanso com o app fechado (App Service)', () => {
     fecharAppNoDescanso()
     leituraAos(30, 0) // inadequada
     leituraAos(120, 120) // 37,5%
-    leituraAos(152, 104) // 57,5%, depois da checagem dos 150s
+    leituraAos(152, 104) // 57,5%, depois da checagem dos 150s, que prorroga
+    minutoAos(180)
 
     expect(sessaoGravada().completedSets[0].rest).toEqual({
-      tFinal: 152,
-      incrementsApplied: 30,
+      tFinal: 180,
+      incrementsApplied: 60,
       finishReason: 'recuperacao-atingida',
       hrReadings: [[30, null], [120, 120], [152, 104]]
     })

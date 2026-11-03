@@ -145,34 +145,67 @@ export function recordRestReading(session, hr, now) {
   }
 }
 
-// Checagem do descanso no instante `now`, com a leitura mais recente: sem
-// Rec_FC(t) na checagem (leitura inadequada ou nenhuma leitura), aplica a
-// regra de contingencia de +30s. Atualiza session.rest e devolve o passo.
-export function advanceRest(session, now) {
+// Aplica, em ordem, as reavaliacoes que venceram ate `now` (o tempo-base e,
+// depois, cada prorrogacao de 30s), cada uma com a leitura mais recente no
+// instante dela: sem Rec_FC(t) (leitura inadequada ou nenhuma leitura),
+// aplica a regra de contingencia de +30s. A reavaliacao do proprio instante
+// `now` so entra se `inclusive`. Atualiza session.rest e devolve o ultimo passo.
+function applyDueChecks(session, now, inclusive) {
   const rest = session.rest
-  const step = evaluateRecoveryStep({
-    elapsedSeconds: restElapsedSeconds(rest, now),
-    tBase: rest.tBase + rest.incrementsApplied,
-    recoveryReading: rest.lastRecoveryPercent
-  })
-  if (step.done) {
-    finishRest(session, step.reason, now)
-  } else if (step.increment) {
-    rest.incrementsApplied += step.increment
+  let step = rest.finished
+    ? { done: true, reason: rest.finishReason }
+    : { done: false, reason: 'aguardando-tempo-base' }
+  while (!rest.finished) {
+    const checkSeconds = rest.tBase + rest.incrementsApplied
+    const checkAt = rest.startedAt + checkSeconds * 1000
+    if (checkAt > now || (checkAt === now && !inclusive)) break
+    step = evaluateRecoveryStep({
+      elapsedSeconds: checkSeconds,
+      tBase: checkSeconds,
+      recoveryReading: rest.lastRecoveryPercent
+    })
+    if (step.done) {
+      finishRest(session, step.reason, checkAt)
+    } else {
+      rest.incrementsApplied += step.increment
+    }
   }
   return step
 }
 
-// Encerra o descanso (pela regra ou por "Pular Descanso") e guarda o
-// resultado dele na serie que o originou, a ultima de completedSets, que vai
-// para o historico com o treino: tempo final efetivo, prorrogacoes, motivo
-// do encerramento e as leituras de FC do descanso.
-export function finishRest(session, reason, now) {
+// Checagem do descanso no instante `now`: a tela checa a cada segundo; o App
+// Service, a cada leitura e a cada minuto. Como cada reavaliacao usa a
+// leitura do instante dela e o descanso termina no instante da reavaliacao,
+// o resultado nao depende de quando a checagem roda.
+export function advanceRest(session, now) {
+  return applyDueChecks(session, now, true)
+}
+
+// Leitura de FC que chega no descanso, na tela ou no App Service. As
+// reavaliacoes que venceram antes dela usam a leitura anterior; se uma delas
+// encerrar o descanso, esta fica fora do registro e so atualiza a ultima FC
+// valida, como na tela "Pronto!". Depois, guarda a leitura e checa o descanso.
+export function receiveRestReading(session, hr, now) {
+  applyDueChecks(session, now, false)
+  if (session.rest.finished) {
+    if (isHeartRateReadingValid(hr)) session.lastKnownHr = hr
+  } else {
+    recordRestReading(session, hr, now)
+  }
+  return advanceRest(session, now)
+}
+
+// Encerra o descanso no instante `at` (pela regra, o da reavaliacao que o
+// encerrou; por "Pular Descanso", o do toque) e guarda o resultado dele na
+// serie que o originou, a ultima de completedSets, que vai para o historico
+// com o treino: tempo final (nunca acima de 300s), prorrogacoes, motivo do
+// encerramento e as leituras de FC do descanso.
+export function finishRest(session, reason, at) {
   const rest = session.rest
   rest.finished = true
   rest.finishReason = reason
   session.completedSets[session.completedSets.length - 1].rest = {
-    tFinal: restElapsedSeconds(rest, now),
+    tFinal: Math.min(restElapsedSeconds(rest, at), REST_MAX_SECONDS),
     incrementsApplied: rest.incrementsApplied,
     finishReason: reason,
     hrReadings: rest.hrReadings

@@ -6,7 +6,7 @@
 
 import { widget, align, text_style, prop } from '@zos/ui'
 import { EXERCISES } from '../../utils/constants'
-import { recordRestReading, advanceRest, finishRest } from '../../utils/algorithm'
+import { receiveRestReading, advanceRest, finishRest } from '../../utils/algorithm'
 import { COLOR, mmss } from '../theme'
 
 export default {
@@ -112,10 +112,10 @@ export default {
       return
     }
 
-    recordRestReading(this.session, hr, Date.now())
+    const step = receiveRestReading(this.session, hr, Date.now())
     this.lastKnownHr = this.session.lastKnownHr
     this.persist()
-    this.evaluateRest()
+    if (step.done) this.stopBackgroundService()
     this.refreshRestView()
   },
 
