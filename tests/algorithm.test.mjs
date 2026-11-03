@@ -17,7 +17,7 @@ import {
 } from '../utils/algorithm'
 import { IES_WEIGHTS, IES_RANGES, REST_MAX_SECONDS } from '../utils/constants'
 
-describe('Equacao 3.1 - FC maxima estimada (Tanaka et al., 2001)', () => {
+describe('Equacao A.1 - FC maxima estimada (Tanaka et al., 2001)', () => {
   it('calcula 208 - 0,7 x idade', () => {
     expect(estimateMaxHeartRate(30)).toBeCloseTo(187)
     expect(estimateMaxHeartRate(20)).toBeCloseTo(194)
@@ -29,7 +29,7 @@ describe('Equacao 3.1 - FC maxima estimada (Tanaka et al., 2001)', () => {
   })
 })
 
-describe('Equacao 3.2 - FC relativa (reserva de FC, Karvonen)', () => {
+describe('Equacao A.2 - FC relativa (reserva de FC, Karvonen)', () => {
   it('calcula (FCfim - FCref) / (FCmax - FCref)', () => {
     // (140 - 70) / (190 - 70) = 70 / 120
     expect(relativeHeartRate(140, 70, 190)).toBeCloseTo(0.5833, 4)
@@ -54,7 +54,7 @@ describe('Equacao 3.2 - FC relativa (reserva de FC, Karvonen)', () => {
   })
 })
 
-describe('Equacao 3.3 - 1RM estimado (Epley)', () => {
+describe('Equacao A.3 - 1RM estimado (Epley)', () => {
   it('calcula carga x (1 + reps / 30)', () => {
     expect(estimateOneRepMax(100, 10)).toBeCloseTo(133.33, 2)
     expect(estimateOneRepMax(60, 30)).toBeCloseTo(120)
@@ -65,7 +65,7 @@ describe('Equacao 3.3 - 1RM estimado (Epley)', () => {
   })
 })
 
-describe('Equacao 3.4 - carga relativa e RPE normalizada', () => {
+describe('Equacoes A.4 e A.6 - carga relativa e RPE normalizada', () => {
   it('carga relativa = carga / 1RM', () => {
     expect(relativeLoad(75, 100)).toBeCloseTo(0.75)
   })
@@ -92,7 +92,7 @@ describe('Equacao 3.4 - carga relativa e RPE normalizada', () => {
   })
 })
 
-describe('Equacao 3.5 - Indice de Exigencia da Serie (IES)', () => {
+describe('Equacao 3.1 - Indice de Exigencia da Serie (IES)', () => {
   it('aplica os pesos 0,5 (FC) + 0,3 (carga) + 0,2 (RPE)', () => {
     // 0.5*0.5 + 0.3*0.75 + 0.2*0.8 = 0.25 + 0.225 + 0.16
     expect(exigenceIndex({ fcRel: 0.5, cargaRel: 0.75, rpeRel: 0.8 })).toBeCloseTo(0.635)
@@ -127,7 +127,7 @@ describe('Parametros do IES', () => {
   })
 })
 
-describe('Tabela 2 - tempo-base de descanso a partir do IES', () => {
+describe('Tabela 1 - tempo-base de descanso a partir do IES', () => {
   it.each([
     [0.0, 60],
     [0.3, 60],
@@ -144,7 +144,7 @@ describe('Tabela 2 - tempo-base de descanso a partir do IES', () => {
   })
 })
 
-describe('Equacao 3.6 - percentual de recuperacao da FC', () => {
+describe('Equacao A.7 - percentual de recuperacao da FC', () => {
   it('calcula (FCfim - FCatual) / (FCfim - FCref) x 100', () => {
     // (150 - 110) / (150 - 70) = 40 / 80
     expect(recoveryPercent(150, 110, 70)).toBeCloseTo(50)
@@ -211,6 +211,14 @@ describe('Pipeline completo: caracterizacao da serie -> tempo-base', () => {
     const pesada = computeBaseRest({ age: 30, fcRef: 70, fcFim: 170, load: 60, reps: 10, rpe: 9 })
     expect(pesada.ies).toBeGreaterThan(leve.ies)
     expect(pesada.tBase).toBeGreaterThanOrEqual(leve.tBase)
+  })
+
+  it('carga 0 (peso do corpo): carga relativa so pelas repeticoes, como com qualquer carga', () => {
+    const semCarga = computeBaseRest({ age: 30, fcRef: 70, fcFim: 120, load: 0, reps: 15, rpe: 8 })
+    const comCarga = computeBaseRest({ age: 30, fcRef: 70, fcFim: 120, load: 20, reps: 15, rpe: 8 })
+    expect(semCarga.cargaRel).toBeCloseTo(30 / 45)
+    expect(semCarga.ies).toBeCloseTo(comCarga.ies, 6)
+    expect(semCarga.tBase).toBe(comCarga.tBase)
   })
 })
 

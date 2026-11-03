@@ -99,14 +99,14 @@ export const EXERCISES = [
 // Grupos musculares, derivados de EXERCISES na ordem em que aparecem.
 export const EXERCISE_GROUPS = [...new Set(EXERCISES.map((e) => e.group))]
 
-// Equacao 3.6 - pesos do Indice de Exigencia da Serie (IES).
+// Equacao 3.1 - pesos do Indice de Exigencia da Serie (IES).
 export const IES_WEIGHTS = {
   fc: 0.5,
   carga: 0.3,
   rpe: 0.2
 }
 
-// Tabela 2 - faixas iniciais do IES e tempo-base de descanso.
+// Tabela 1 - faixas iniciais do IES e tempo-base de descanso.
 export const IES_RANGES = [
   { max: 0.45, tBase: 60 },
   { max: 0.65, tBase: 90 },

@@ -14,35 +14,35 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max)
 }
 
-// Equacao 3.1 - Tanaka, Monahan e Seals (2001).
+// Equacao A.1 - Tanaka, Monahan e Seals (2001).
 export function estimateMaxHeartRate(age) {
   return 208 - 0.7 * age
 }
 
-// Equacao 3.2 - normalizacao inspirada na reserva de FC (Karvonen et al., 1957).
+// Equacao A.2 - normalizacao inspirada na reserva de FC (Karvonen et al., 1957).
 export function relativeHeartRate(fcFim, fcRef, fcMaxEst) {
   const span = fcMaxEst - fcRef
   if (span <= 0) return 0
   return clamp((fcFim - fcRef) / span, 0, 1)
 }
 
-// Equacao 3.3 - estimativa de 1RM por Epley (LeSuer et al., 1997).
+// Equacao A.3 - estimativa de 1RM por Epley (LeSuer et al., 1997).
 export function estimateOneRepMax(load, reps) {
   return load * (1 + reps / 30)
 }
 
-// Equacao 3.4 - carga relativa.
+// Equacao A.4 - carga relativa.
 export function relativeLoad(load, oneRepMaxRef) {
   if (!oneRepMaxRef || oneRepMaxRef <= 0) return 0
   return clamp(load / oneRepMaxRef, 0, 1)
 }
 
-// Equacao 3.5 - RPE normalizada (escala 0-10 para 0-1).
+// Equacao A.6 - RPE normalizada (escala 0-10 para 0-1).
 export function relativeRpe(rpe) {
   return clamp(rpe, 0, 10) / 10
 }
 
-// Equacao 3.6 - Indice de Exigencia da Serie (regra heuristica autoral).
+// Equacao 3.1 - Indice de Exigencia da Serie (regra heuristica autoral).
 export function exigenceIndex({ fcRel, cargaRel, rpeRel }) {
   return (
     IES_WEIGHTS.fc * fcRel +
@@ -51,13 +51,13 @@ export function exigenceIndex({ fcRel, cargaRel, rpeRel }) {
   )
 }
 
-// Tabela 2 - selecao do tempo-base a partir do IES.
+// Tabela 1 - selecao do tempo-base a partir do IES.
 export function baseRestTime(ies) {
   const range = IES_RANGES.find((r) => ies < r.max)
   return range ? range.tBase : IES_RANGES[IES_RANGES.length - 1].tBase
 }
 
-// Equacao 3.7 - percentual operacional de recuperacao da FC durante o descanso.
+// Equacao A.7 - percentual operacional de recuperacao da FC durante o descanso.
 export function recoveryPercent(fcFim, fcCurrent, fcRef) {
   const span = fcFim - fcRef
   if (span <= 0) return 100
@@ -80,7 +80,8 @@ export function computeBaseRest({ age, fcRef, fcFim, load, reps, rpe }) {
   const fcMaxEst = estimateMaxHeartRate(age)
   const fcRel = relativeHeartRate(fcFim, fcRef, fcMaxEst)
   const oneRepMaxRef = estimateOneRepMax(load, reps)
-  const cargaRel = relativeLoad(load, oneRepMaxRef)
+  // Com 0 kg (peso do corpo) o 1RM estimado e 0: usa a Equacao A.5.
+  const cargaRel = load > 0 ? relativeLoad(load, oneRepMaxRef) : 30 / (30 + reps)
   const rpeRel = relativeRpe(rpe)
   const ies = exigenceIndex({ fcRel, cargaRel, rpeRel })
   const tBase = baseRestTime(ies)
