@@ -72,13 +72,10 @@ describe('Sessao do treino em andamento', () => {
     expect(loadSession()).toBeNull()
   })
 
-  it('clearSession apaga a sessao ao encerrar o treino', () => {
+  it('clearSession apaga a sessao ao encerrar o treino e nao falha sem sessao', () => {
     saveSession({ phase: 'set_ready' })
     clearSession()
     expect(loadSession()).toBeNull()
-  })
-
-  it('clearSession nao falha quando nao ha sessao', () => {
     expect(() => clearSession()).not.toThrow()
   })
 })

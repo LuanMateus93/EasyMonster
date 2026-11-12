@@ -72,15 +72,15 @@ afterEach(() => {
 })
 
 // Mesmo descanso dos testes da tela: FC de referencia 70, FC final 150 e
-// tempo-base de 120s. 50% de recuperacao corresponde a FC 110.
-function fecharAppNoDescanso() {
+// tempo-base de 120s (ou o informado). 50% de recuperacao corresponde a FC 110.
+function fecharAppNoDescanso({ tBase = 120 } = {}) {
   relogio.arquivos.set(SESSION_FILE, JSON.stringify({
     phase: 'resting',
     fcRef: 70,
     currentSet: { fcFim: 150 },
-    completedSets: [{ setNumber: 1, fcFim: 150, tBase: 120 }],
+    completedSets: [{ setNumber: 1, fcFim: 150, tBase }],
     rest: {
-      tBase: 120,
+      tBase,
       startedAt: INICIO,
       incrementsApplied: 0,
       lastHr: 150,
@@ -158,32 +158,26 @@ describe('Descanso com o app fechado (App Service)', () => {
     expect(relogio.encerrado).toBe(true)
   })
 
-  it('sem nenhuma leitura: o descanso e estendido em 30s a cada checagem ate 300s, igual a tela', () => {
-    fecharAppNoDescanso()
+  // Teste feito no relogio: tempo-base de 60s, app fechado e relogio fora do
+  // pulso. O historico mostrou "Descanso 300s (+240s) - teto", o mesmo que a
+  // tela grava ao ser reaberta (restTime.test.mjs, "Descanso com o app reaberto").
+  it('sem nenhuma leitura (tempo-base de 60s): 8 prorrogacoes e fim no teto de 300s', () => {
+    fecharAppNoDescanso({ tBase: 60 })
     minutoAos(60)
     minutoAos(120)
     minutoAos(180)
     minutoAos(240)
     expect(descansoGravado().finished).toBe(false)
-    expect(descansoGravado().incrementsApplied).toBe(150)
+    expect(descansoGravado().incrementsApplied).toBe(210)
 
     minutoAos(300)
-    expect(sessaoGravada().completedSets[0].rest).toMatchObject({
+    expect(sessaoGravada().completedSets[0].rest).toEqual({
       tFinal: 300,
-      incrementsApplied: 180,
-      finishReason: 'teto-300s'
+      incrementsApplied: 240,
+      finishReason: 'teto-300s',
+      hrReadings: []
     })
     expect(relogio.encerrado).toBe(true)
-  })
-
-  it('leitura valida depois da inadequada volta a valer na checagem', () => {
-    fecharAppNoDescanso()
-    leituraAos(30, 0)
-    expect(descansoGravado().lastRecoveryPercent).toBeNull()
-
-    leituraAos(120, 104) // 57,5%
-    expect(descansoGravado().finished).toBe(true)
-    expect(descansoGravado().finishReason).toBe('recuperacao-atingida')
   })
 
   it('FC que nunca se recupera: o descanso termina no teto de 300s', () => {

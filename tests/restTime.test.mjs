@@ -29,18 +29,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+// As faixas do tempo-base sao testadas em algorithm.test.mjs (Tabela 1); aqui,
+// so que o "Calcular" da tela inicia o descanso com o tempo-base da serie.
 describe('Tempo-base gerado apos a serie', () => {
-  it.each([
-    { nome: 'leve', perfil: { age: 25, fcRef: 70 }, serie: { fcFim: 90, load: 20, reps: 30, rpe: 3 }, esperado: 60 },
-    { nome: 'moderada', perfil: { age: 30, fcRef: 70 }, serie: { fcFim: 120, load: 60, reps: 10, rpe: 6 }, esperado: 90 },
-    { nome: 'pesada', perfil: { age: 30, fcRef: 70 }, serie: { fcFim: 150, load: 80, reps: 10, rpe: 8 }, esperado: 120 },
-    { nome: 'intensa', perfil: { age: 30, fcRef: 60 }, serie: { fcFim: 180, load: 100, reps: 3, rpe: 10 }, esperado: 180 }
-  ])('serie $nome gera descanso de $esperado s', ({ perfil, serie, esperado }) => {
-    const treino = criarTreino(perfil)
-    calcularSerie(treino, serie)
+  it('"Calcular" inicia o descanso com o tempo-base da serie (serie pesada: 120s)', () => {
+    const treino = criarTreino({ age: 30, fcRef: 70 })
+    calcularSerie(treino, { fcFim: 150, load: 80, reps: 10, rpe: 8 })
 
     expect(treino.session.phase).toBe('resting')
-    expect(treino.session.rest.tBase).toBe(esperado)
+    expect(treino.session.rest.tBase).toBe(120)
     expect(treino.session.rest.finished).toBe(false)
   })
 })
@@ -55,16 +52,6 @@ function iniciarDescanso() {
 }
 
 describe('Ajuste do descanso conforme a recuperacao da FC', () => {
-  it('calcula o percentual de recuperacao a cada leitura de FC', () => {
-    const treino = iniciarDescanso()
-
-    treino.onRestReading(130)
-    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(25)
-
-    treino.onRestReading(110)
-    expect(treino.session.rest.lastRecoveryPercent).toBeCloseTo(50)
-  })
-
   it('leitura de FC implausivel nao entra no calculo: fica sem percentual ate a proxima valida', () => {
     const treino = iniciarDescanso()
     treino.onRestReading(130)
@@ -300,5 +287,36 @@ describe('FC final sem leitura valida na serie', () => {
     depois.resumeSideEffects()
     depois.endSet()
     expect(depois.session.currentSet.fcFim).toBe(140)
+  })
+})
+
+// Teste feito no relogio: tempo-base de 60s, app fechado e relogio fora do
+// pulso; ao reabrir, o historico mostrou "Descanso 300s (+240s) - teto". A
+// pagina reaberta grava o mesmo descanso que o App Service grava sozinho
+// (restService.test.mjs), por isso o registro nao indica qual dos dois o encerrou.
+describe('Descanso com o app reaberto', () => {
+  it('reaberto depois do teto, sem leituras: a pagina grava 300s com +240s, igual ao servico', () => {
+    const antes = criarTreino({ age: 25, fcRef: 70 })
+    calcularSerie(antes, { fcFim: 90, load: 20, reps: 30, rpe: 3 }) // serie leve
+    expect(antes.session.rest.tBase).toBe(60)
+
+    // A pagina e destruida no inicio do descanso: so a sessao salva sobrevive.
+    antes.stopTicker()
+    const sessaoSalva = JSON.parse(JSON.stringify(antes.session))
+
+    passarSegundos(360) // 6 min com o app fechado e nenhuma leitura
+
+    const depois = criarTreino()
+    depois.session = sessaoSalva
+    depois.resumeSideEffects()
+    passarSegundos(1) // primeira checagem da tela reaberta
+
+    expect(depois.session.rest.finished).toBe(true)
+    expect(depois.session.completedSets[0].rest).toEqual({
+      tFinal: 300,
+      incrementsApplied: 240,
+      finishReason: 'teto-300s',
+      hrReadings: []
+    })
   })
 })

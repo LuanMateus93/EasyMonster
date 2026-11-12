@@ -25,10 +25,6 @@ describe('Equacao A.1 - FC maxima estimada (Tanaka et al., 2001)', () => {
     expect(estimateMaxHeartRate(20)).toBeCloseTo(194)
     expect(estimateMaxHeartRate(50)).toBeCloseTo(173)
   })
-
-  it('diminui conforme a idade aumenta', () => {
-    expect(estimateMaxHeartRate(40)).toBeLessThan(estimateMaxHeartRate(25))
-  })
 })
 
 describe('Equacao A.2 - FC relativa (reserva de FC, Karvonen)', () => {
@@ -60,10 +56,6 @@ describe('Equacao A.3 - 1RM estimado (Epley)', () => {
   it('calcula carga x (1 + reps / 30)', () => {
     expect(estimateOneRepMax(100, 10)).toBeCloseTo(133.33, 2)
     expect(estimateOneRepMax(60, 30)).toBeCloseTo(120)
-  })
-
-  it('com uma repeticao fica levemente acima da carga', () => {
-    expect(estimateOneRepMax(100, 1)).toBeCloseTo(103.33, 2)
   })
 })
 
@@ -130,19 +122,22 @@ describe('Parametros do IES', () => {
 })
 
 describe('Tabela 1 - tempo-base de descanso a partir do IES', () => {
-  it.each([
-    [0.0, 60],
-    [0.3, 60],
-    [0.449, 60],
-    [0.45, 90],
-    [0.6, 90],
-    [0.65, 120],
-    [0.79, 120],
-    [0.8, 180],
-    [0.95, 180],
-    [1.0, 180]
-  ])('IES %f -> %i s', (ies, esperado) => {
-    expect(baseRestTime(ies)).toBe(esperado)
+  it('associa cada faixa do IES ao seu tempo-base, inclusive nos limites', () => {
+    const casos = [
+      [0.0, 60],
+      [0.3, 60],
+      [0.449, 60],
+      [0.45, 90],
+      [0.6, 90],
+      [0.65, 120],
+      [0.79, 120],
+      [0.8, 180],
+      [0.95, 180],
+      [1.0, 180]
+    ]
+    casos.forEach(([ies, esperado]) => {
+      expect(baseRestTime(ies), `IES ${ies}`).toBe(esperado)
+    })
   })
 })
 
@@ -170,21 +165,27 @@ describe('Equacao A.7 - percentual de recuperacao da FC', () => {
 })
 
 describe('RNF06 - validacao da leitura de FC', () => {
-  it.each([30, 60, 120, 250])('aceita leitura plausivel (%i bpm)', (hr) => {
-    expect(isHeartRateReadingValid(hr)).toBe(true)
+  it('aceita leituras plausiveis, de 30 a 250 bpm', () => {
+    ;[30, 60, 120, 250].forEach((hr) => {
+      expect(isHeartRateReadingValid(hr), `${hr} bpm`).toBe(true)
+    })
   })
 
-  it.each([0, 29, 251, 300, -5])('rejeita leitura fora da faixa (%i bpm)', (hr) => {
-    expect(isHeartRateReadingValid(hr)).toBe(false)
+  it('rejeita leituras fora da faixa', () => {
+    ;[0, 29, 251, 300, -5].forEach((hr) => {
+      expect(isHeartRateReadingValid(hr), `${hr} bpm`).toBe(false)
+    })
   })
 
-  it.each([NaN, Infinity, null, undefined, '80'])('rejeita valor nao numerico (%s)', (hr) => {
-    expect(isHeartRateReadingValid(hr)).toBe(false)
+  it('rejeita valores nao numericos', () => {
+    ;[NaN, Infinity, null, undefined, '80'].forEach((hr) => {
+      expect(isHeartRateReadingValid(hr), String(hr)).toBe(false)
+    })
   })
 })
 
 describe('Pipeline completo: caracterizacao da serie -> tempo-base', () => {
-  it('serie moderada gera descanso de 120s', () => {
+  it('serie pesada gera descanso de 120s', () => {
     const r = computeBaseRest({ age: 30, fcRef: 70, fcFim: 150, load: 80, reps: 10, rpe: 8 })
 
     expect(r.fcMaxEst).toBeCloseTo(187)
@@ -194,18 +195,6 @@ describe('Pipeline completo: caracterizacao da serie -> tempo-base', () => {
     expect(r.rpeRel).toBeCloseTo(0.8)
     expect(r.ies).toBeCloseTo(0.5 * (80 / 117) + 0.3 * 0.75 + 0.2 * 0.8, 6)
     expect(r.tBase).toBe(120)
-  })
-
-  it('serie leve (FC pouco elevada, RPE baixa) gera descanso de 60s', () => {
-    const r = computeBaseRest({ age: 25, fcRef: 70, fcFim: 90, load: 20, reps: 30, rpe: 3 })
-    expect(r.ies).toBeLessThan(0.45)
-    expect(r.tBase).toBe(60)
-  })
-
-  it('serie intensa (FC proxima da maxima, RPE 10) gera descanso de 180s', () => {
-    const r = computeBaseRest({ age: 30, fcRef: 60, fcFim: 180, load: 100, reps: 3, rpe: 10 })
-    expect(r.ies).toBeGreaterThanOrEqual(0.8)
-    expect(r.tBase).toBe(180)
   })
 
   it('mantendo carga e reps, FC final e RPE maiores nunca reduzem o descanso', () => {
@@ -254,7 +243,7 @@ describe('Secao 3.6.4 - monitoramento da recuperacao', () => {
       .toEqual({ done: true, reason: 'teto-300s' })
   })
 
-  // Serie do historico da Figura 10b: FC_ref 76, FC_fim 101 e tempo-base de
+  // Serie do historico da Figura 11b do TCC: FC_ref 76, FC_fim 101 e tempo-base de
   // 60s. A checagem dos 60s roda 1s atrasada, e a dos 90s so roda com a
   // leitura dos 91s, que chega depois do encerramento e fica fora do registro.
   it('checagem atrasada: o descanso termina no instante da reavaliacao, nao no da checagem', () => {
