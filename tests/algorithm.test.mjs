@@ -243,8 +243,8 @@ describe('Secao 3.6.4 - monitoramento da recuperacao', () => {
       .toEqual({ done: true, reason: 'teto-300s' })
   })
 
-  // Serie do historico da Figura 11b do TCC: FC_ref 76, FC_fim 101 e tempo-base de
-  // 60s. A checagem dos 60s roda 1s atrasada, e a dos 90s so roda com a
+  // Serie com FC_ref 76, FC_fim 101, tempo-base de 60s e uma prorrogacao.
+  // A checagem dos 60s roda 1s atrasada, e a dos 90s so roda com a
   // leitura dos 91s, que chega depois do encerramento e fica fora do registro.
   it('checagem atrasada: o descanso termina no instante da reavaliacao, nao no da checagem', () => {
     const session = {
